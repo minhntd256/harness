@@ -15,7 +15,7 @@ repos are cloned at pinned commits by `setup.sh`.
 | harness | PASS (τ² standard) |
 |---|---|
 | base | 38.3% (23/60) |
-| optimised | *running* |
+| optimised (GEPA, $18.5 notional Claude budget) | 43.3% (26/60) |
 
 Details are in [notes/LOG.md](notes/LOG.md).
 

@@ -45,3 +45,23 @@
 - The plumbing test passed end to end with the fake claude: proposer → validation → minibatch eval → resume.
   - On resume the cost tracker restarts from $0 (it is not restored), and iteration folders are numbered again from iter_01.
   - `--agent_file` takes a host path; runner.py mounts it into the container at `/workspace/_agent_config.py`.
+| optimised (GEPA seed1, best = iter-3 candidate, 2026-12-02) | 43.3% (26/60) | 69.2% | 6 rollouts timed out at 600 s (base: 2) |
+
+### Optimisation run, seed1 (2026-12-01 15:11 → 2026-12-02 01:40, ~10.5 h, notional $18.5 of the $20 budget, no quota waits)
+- There were 25 Claude proposals. 15 of them passed the minibatch and were scored on the full val set (10 tasks × 1).
+  - Val score: base 0.50. The best was 0.65, already found at iteration 3. Nothing beat it afterwards, and later candidates scored 0.50–0.65.
+- The best candidate changes the prompt only:
+  - a step-by-step procedure;
+  - domain arithmetic (per-passenger prices, bag allowance);
+  - exact tool argument formats;
+  - a rule never to answer in plain text.
+- Later candidates added code guards (payment id and itinerary checks), but none scored higher on val.
+- The final summary step crashed in `_find_best_candidate_record`: no memory record carries `val_score == 0.65`. `best_config.py` and
+  `all_candidates/` were already written. Suspect: the claude-cli proposer path (patch 003) never sets
+  `val_score` on memory records, so the proposer may not see the scores of past proposals. This needs checking.
+- Test split, paired by task, against base:
+  - better: task 4 (+1), task 12 (+2), task 16 (+2);
+  - worse: task 0 (−2);
+  - same: the 16 other tasks.
+  - Net +3/60, i.e. +5 points. A sign test over the 4 tasks that changed is far from significant.
+  - 11 tasks still pass 0/3 in both harnesses.
