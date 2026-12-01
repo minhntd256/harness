@@ -1,0 +1,15 @@
+--- a/src/optimize/adapter.py
++++ b/src/optimize/adapter.py
+@@ -543,8 +543,10 @@
+                 zip(self._last_batch, eval_batch.outputs, eval_batch.scores)
+             ):
+                 if component == "agent_code":
+-                    result = self._last_results[i] if i < len(self._last_results) else {}
+-                    trajectory_json_path = result.get("raw_trace_json_path") or result.get("trace_json_path")
++                    # local patch 005: don't shadow the returned `result` dict
++                    rollout_result = self._last_results[i] if i < len(self._last_results) else {}
++                    trajectory_json_path = (rollout_result.get("raw_trace_json_path")
++                                            or rollout_result.get("trace_json_path"))
+                     feedback = (
+                         format_eval_feedback(output, score)
+                         if isinstance(output, dict)

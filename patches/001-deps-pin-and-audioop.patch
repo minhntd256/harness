@@ -1,0 +1,18 @@
+diff --git a/pyproject.toml b/pyproject.toml
+index 9f50126..f466617 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -34,9 +34,13 @@ dependencies = [
+     "addict>=2.4.0",
+     "typer>=0.25.1",
+     "tabulate>=0.10.0",
++    "audioop-lts>=0.2.2",
+ ]
+ 
+ [tool.uv.sources]
+ openhands-sdk = { path = "software-agent-sdk/openhands-sdk", editable = true }
+ openhands-tools = { path = "software-agent-sdk/openhands-tools", editable = true }
+ openhands-workspace = { path = "software-agent-sdk/openhands-workspace", editable = true }
++
++[tool.uv]
++exclude-newer = "2026-09-05T00:00:00Z"

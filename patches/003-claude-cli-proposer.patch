@@ -1,0 +1,212 @@
+diff --git a/src/optimize/claude_cli.py b/src/optimize/claude_cli.py
+new file mode 100755
+index 0000000..9d951ed
+--- /dev/null
++++ b/src/optimize/claude_cli.py
+@@ -0,0 +1,92 @@
++# local patch 003: run the harness proposer (meta agent) with the Claude Code CLI on the user's
++# claude.ai subscription instead of an OpenHands agent over a paid API. Copied into
++# ~/slm-harness-adaptation/src/optimize/claude_cli.py and selected with reflection_lm "claude-cli-<model>".
++"""`claude -p` runner for the proposer: edits files in its workspace, waits out subscription limits."""
++from __future__ import annotations
++
++import datetime as _dt
++import json
++import os
++import re
++import shutil
++import subprocess
++import time
++
++QUOTA_MAX_WAITS = int(os.environ.get("CLAUDE_PROPOSER_QUOTA_MAX_WAITS", "6"))
++_QUOTA_RE = re.compile(r"hit your [\w\s-]*limit|usage limit|limit reached|rate.?limit", re.I)
++_RESET_RE = re.compile(r"resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?", re.I)
++
++
++def is_claude_cli(name: str | None) -> bool:
++    return bool(name) and name.startswith("claude-cli")
++
++
++def model_of(name: str) -> str:
++    """'claude-cli-opus' -> 'opus'; 'claude-cli' -> CLI default."""
++    rest = name[len("claude-cli"):].lstrip("-")
++    return rest
++
++
++def quota_reset_delay(msg: str) -> float | None:
++    """Seconds to sleep if msg is a subscription-limit error, else None."""
++    if not msg or not _QUOTA_RE.search(msg):
++        return None
++    m = _RESET_RE.search(msg)
++    if not m:
++        return 30 * 60.0
++    hour, minute, ampm = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").lower()
++    if ampm == "pm" and hour != 12:
++        hour += 12
++    if ampm == "am" and hour == 12:
++        hour = 0
++    now = _dt.datetime.now()
++    reset = now.replace(hour=hour % 24, minute=minute, second=0, microsecond=0)
++    if reset <= now:
++        reset += _dt.timedelta(days=1)
++    delay = (reset - now).total_seconds() + 120
++    if "5-hour" in msg and delay > 5.5 * 3600:  # announced reset just passed
++        return 120.0
++    return min(delay, 6 * 3600.0)
++
++
++def run(cwd: str, message: str, system: str, model: str = "", effort: str | None = None,
++        resume: str | None = None, timeout: int = 3600, log=print) -> dict:
++    """One `claude -p` turn in cwd. Returns {text, cost, session_id, error}."""
++    cli = shutil.which("claude") or "claude"
++    cmd = [cli, "--dangerously-skip-permissions", "-p", "--output-format", "json",
++           "--effort", effort or os.environ.get("CLAUDE_PROPOSER_EFFORT", "medium")]
++    if model:
++        cmd += ["--model", model]
++    if resume:
++        cmd += ["--resume", resume]
++    elif system:
++        cmd += ["--append-system-prompt", system]
++    total = 0.0
++    out = {"text": "", "cost": 0.0, "session_id": resume, "error": ""}
++    for waits in range(QUOTA_MAX_WAITS + 1):
++        try:
++            p = subprocess.run(cmd, input=message, cwd=cwd, text=True, stdout=subprocess.PIPE,
++                               stderr=subprocess.PIPE, timeout=timeout)
++        except subprocess.TimeoutExpired:
++            out["error"] = f"claude -p timed out after {timeout}s"
++            break
++        try:
++            payload = json.loads(p.stdout.strip().splitlines()[-1]) if p.stdout.strip() else {}
++        except (json.JSONDecodeError, IndexError):
++            payload = {}
++        total += float(payload.get("total_cost_usd") or 0.0)
++        text = str(payload.get("result") or "")
++        err = ""
++        if payload.get("is_error") or payload.get("subtype") not in (None, "success"):
++            err = f"CLI error: {payload.get('subtype')} {text[:300]}"
++        elif p.returncode != 0 and not text.strip():
++            err = f"rc={p.returncode}: {(p.stderr or '')[-300:]}"
++        out.update(text=text, session_id=payload.get("session_id") or out["session_id"], error=err)
++        delay = quota_reset_delay(err + " " + (p.stdout or "")[-500:] + " " + (p.stderr or "")[-300:]) \
++            if err else None
++        if delay is None or waits == QUOTA_MAX_WAITS:
++            break
++        log(f"[proposer] claude usage limit hit; sleeping {delay / 60:.0f} min until the reset, then retrying")
++        time.sleep(delay)
++    out["cost"] = total
++    return out
+diff --git a/src/optimize/proposer.py b/src/optimize/proposer.py
+index 12c4182..ef35b67 100644
+--- a/src/optimize/proposer.py
++++ b/src/optimize/proposer.py
+@@ -19,6 +19,7 @@ from .common import (
+     validate_agent_candidate,
+ )
+ from .memory import ProposerMemory
++from . import claude_cli  # local patch 003
+ from ..utils import LM_DICT, build_sdk_llm
+ from ..task_setups import get_mcp_config, setup_proposer_workspace
+ from ..runner import get_workspace_context
+@@ -297,6 +298,10 @@ class AgentProposer:
+         with open(prompt_path, "w") as f:
+             f.write(build_proposer_system_prompt(self.use_adaptation_guide))
+ 
++        if claude_cli.is_claude_cli(self.reflection_lm_name):  # local patch 003
++            return self._propose_claude_cli(iteration, iter_dir, workspace, candidate,
++                                            components_to_update, num_strategies)
++
+         with get_workspace_context(
+             workspace_path=workspace,
+             use_docker=self.use_docker,
+@@ -328,6 +333,90 @@ class AgentProposer:
+ 
+         return candidates
+ 
++    # local patch 003: proposer = `claude -p` (subscription) editing the same workspace.
++    def _propose_claude_cli(self, iteration, iter_dir, workspace, candidate,
++                            components_to_update, num_strategies=1):
++        if num_strategies == 1:
++            instruction = ("Diagnose why the agent is underperforming, then fix project/agent.py to "
++                           "improve it.")
++        else:
++            instruction = (f"Diagnose why the agent is underperforming, then produce {num_strategies} "
++                           "diverse improvement strategies. Write strategy i to project/agent_i.py "
++                           f"(project/agent_1.py, ..., project/agent_{num_strategies}.py). Each strategy "
++                           "must explore a substantially different approach. project/agent.py is the "
++                           "current agent for reference.")
++        system = build_proposer_system_prompt(self.use_adaptation_guide) + (
++            "\n\n## Working here\nYou are in the workspace root; all paths above are relative to it. "
++            "Read docs/read_trajectory.md before the trajectories. Edit files in place; do not run "
++            "the agent or any benchmark. Finish with a short summary of the diagnosis and the change.")
++        agent_llm = build_sdk_llm(LM_DICT[self.model_name])
++        model = claude_cli.model_of(self.reflection_lm_name)
++        valid, session, message, cost = [], None, instruction, 0.0
++        transcript = []
++        for attempt in range(1 + self.max_proposal_retries):
++            res = claude_cli.run(workspace, message, system, model=model, resume=session,
++                                 log=self.logger.log)
++            cost += res["cost"]
++            session = res["session_id"]
++            transcript.append({"attempt": attempt + 1, "message": message, **res})
++            if res["error"]:
++                self.logger.log(f"[iter {iteration}] Claude proposer error: {res['error']}")
++                if not session:
++                    break
++            if num_strategies == 1:
++                path = os.path.join(workspace, "project", "agent.py")
++                files = [(None, open(path).read())] if os.path.exists(path) else []
++            else:
++                files = []
++                for k in range(1, num_strategies + 1):
++                    path = os.path.join(workspace, "project", f"agent_{k}.py")
++                    if os.path.exists(path):
++                        files.append((k, open(path).read()))
++            last_error = None
++            for idx, new_code in files:
++                if new_code == candidate["agent_code"]:
++                    last_error = "project/agent.py is unchanged"
++                    continue
++                ok, error = validate_agent_candidate(new_code, agent_llm, self.task_id)
++                if not ok:
++                    last_error = error
++                    self.logger.log(f"[iter {iteration}] validation failed: {error}")
++                    continue
++                new_cand = dict(candidate)
++                new_cand["agent_code"] = new_code
++                code_diff = build_code_diff(candidate["agent_code"], new_code)
++                self.memory.record_proposal(iteration=iteration, parent_code=candidate["agent_code"],
++                                            proposed_code=new_code,
++                                            components_updated=list(components_to_update),
++                                            code_diff=code_diff)
++                record = {"iteration": iteration,
++                          "parent_candidate_hash": hash_text(candidate["agent_code"]),
++                          "proposed_candidate_hash": hash_text(new_code),
++                          "components_to_update": list(components_to_update),
++                          "code_diff": code_diff, "proposer": self.reflection_lm_name}
++                meta_dir = iter_dir
++                if idx is not None:
++                    record["strategy_index"] = idx
++                    meta_dir = os.path.join(iter_dir, f"strategy_{idx}")
++                self._write_proposal_metadata(meta_dir, record)
++                valid.append(new_cand)
++            if valid or not session:
++                break
++            message = ("Your change failed validation with this error:\n```\n"
++                       f"{last_error or 'no agent file was written'}\n```\nFix project/agent.py so "
++                       "`build_agent(base_dir, llm)` returns a valid Agent.")
++        if not valid:
++            self.logger.log(f"[iter {iteration}] Claude proposer produced no valid candidate, "
++                            "keeping current candidate")
++            valid = [dict(candidate)]
++        log_dir = os.path.join(iter_dir, "proposer", "workspace_logs")
++        os.makedirs(log_dir, exist_ok=True)
++        with open(os.path.join(log_dir, "claude_cli_transcript.json"), "w") as f:
++            json.dump(transcript, f, indent=2)
++        self.cost_tracker["proposer"]["accumulated_cost"] += cost  # notional subscription $
++        self.save_cost_summary()
++        return valid
++
+     def _run_proposer_loop(
+         self,
+         conversation: Conversation,

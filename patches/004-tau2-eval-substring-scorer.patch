@@ -1,0 +1,18 @@
+diff --git a/src/task_evals/tau2_airline.py b/src/task_evals/tau2_airline.py
+index 0c1e807..c1e35fa 100644
+--- a/src/task_evals/tau2_airline.py
++++ b/src/task_evals/tau2_airline.py
+@@ -121,9 +121,13 @@ def run_single_instance_eval(
+         full_trajectory=messages,
+         solo_mode=False,
+     )
++    # local patch 004: newer tau2 requires an explicit communicate scorer; substring = the original
++    # deterministic tau2 check (no LLM judge).
++    from tau2.data_model.semantic_communication import CommunicateScoring
+     communicate_reward = CommunicateEvaluator.calculate_reward(
+         task=task,
+         full_trajectory=messages,
++        scoring=CommunicateScoring(scorer="substring"),
+     )
+ 
+     reward_components: list[float] = []

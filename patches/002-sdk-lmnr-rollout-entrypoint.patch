@@ -1,0 +1,14 @@
+diff --git a/software-agent-sdk/openhands-sdk/openhands/sdk/observability/laminar.py b/software-agent-sdk/openhands-sdk/openhands/sdk/observability/laminar.py
+index 8202d527..8fe314c3 100644
+--- a/software-agent-sdk/openhands-sdk/openhands/sdk/observability/laminar.py
++++ b/software-agent-sdk/openhands-sdk/openhands/sdk/observability/laminar.py
+@@ -107,7 +107,8 @@ def observe[**P, R](
+             metadata=metadata,
+             tags=tags,
+             preserve_global_context=preserve_global_context,
+-            rollout_entrypoint=rollout_entrypoint,
++            # local patch: no released lmnr (<=0.9.4) accepts rollout_entrypoint
++            **({"rollout_entrypoint": True} if rollout_entrypoint else {}),
+             **kwargs,
+         )(func)
+ 

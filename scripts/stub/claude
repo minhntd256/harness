@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Fake `claude` for plumbing tests: makes a trivial valid edit to project/agent.py and reports $5 cost.
+cat > /dev/null
+echo "stub claude args: $*" >> stub_claude_calls.log
+echo "# stub edit $(date +%s%N)" >> project/agent.py
+echo '{"type":"result","subtype":"success","is_error":false,"result":"stub: appended comment","session_id":"stub-sess","total_cost_usd":5.0}'

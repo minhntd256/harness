@@ -1,0 +1,47 @@
+# LOG: SLM harness adaptation on τ²
+
+## 2026-12-01: setup
+- Code: `~/slm-harness-adaptation` (github.com/malusamayo/slm-harness-adaptation @ 2d31e17).
+  software-agent-sdk @ 89c21968. The submodule URL was switched from SSH to HTTPS.
+- Docker Engine 29.10.1 installed in WSL with `scripts/01_install_docker.sh`. The user is in the docker group.
+- venv built with `uv sync` (Python 3.14.10). Dependency fixes:
+  - **patches/001-deps-pin-and-audioop.patch**:
+    - `[tool.uv] exclude-newer = 2026-09-05` keeps dependencies at the repo's last-push date. Without it,
+      newer agent-client-protocol releases break the SDK imports (`acp.helpers`).
+    - Adds `audioop-lts`, because tau2 imports `audioop`, which Python 3.13+ removed.
+  - **patches/002-sdk-lmnr-rollout-entrypoint.patch**: the SDK passes `rollout_entrypoint` to `lmnr.observe`, and no
+    released lmnr (≤0.9.4) accepts it. The patch passes it only when the value is true.
+- `configs/models.yaml` (gitignored upstream): `local-agent` → `openai/local-agent` at `VLLM_BASE_URL`, cost 0.
+- `.env` (repo root, mode 600) sets VLLM_BASE_URL/KEY, `TAU2_BENCH_PATH=~/harness-work/tau2-bench` (commit 768f3d8f) and
+  `TAU2_USER_SIM_MODEL=openai/local-agent`. `TAU2_USER_SIM_LLM_ARGS` sets temperature 0, max_tokens 8192, timeout 300 and
+  num_retries 1. Thinking stays on, because the archive showed Qwen only emits STOP with thinking.
+- `data/tau2_airline.json` is not shipped, so `scripts/10_make_tau2_data.py` builds it: 50 examples, train 30
+  (indices 0–29) and then test 20 (indices 30–49). GEPA optimises on the first `max_examples`, so test tasks stay unseen.
+- **patches/003-claude-cli-proposer.patch**: setting `--reflection_lm claude-cli-<model>` makes the proposer run
+  `claude -p` (on the subscription) in the GEPA workspace instead of an OpenHands agent.
+  - Validation errors are fed back with `--resume`.
+  - When the quota runs out, it sleeps until the reset.
+  - Applied by `setup.sh` (which applies every file in patches/).
+- **patches/004-tau2-eval-substring-scorer.patch**: newer tau2 requires `scoring=` on CommunicateEvaluator, so the
+  patch passes `CommunicateScoring(scorer="substring")`.
+- The repo's score is the mean of DB and COMMUNICATE, so a wrong DB still earns 0.5. GEPA optimises on that score,
+  as in the paper. **For base vs optimised we report τ² PASS (score == 1)**; `21_summarize.py` prints both numbers.
+
+## Results (airline test split, 20 tasks × 3, Qwen3-32B-AWQ executor and user simulator)
+| harness | PASS | repo mean | note |
+|---|---|---|---|
+| base (2026-12-01) | 38.3% (23/60) | 66.7% | 1 rollout timed out at 600 s; 13 tasks never pass; 7 tasks pass 3/3 |
+
+- **patches/005-adapter-reflective-dataset-shadowing.patch** fixes an upstream bug in
+  `AgentOptimizationAdapter.make_reflective_dataset`.
+  - The loop overwrote the returned `result` dict with each rollout's result, so GEPA crashed with
+    "dictionary update sequence element #0 has length 1" and the proposer never ran.
+  - Found with a fake `claude` (`scripts/stub/claude`, test script `scripts/tmp/stubtest.sh`).
+- The smoke profile of `30_optimize.sh` now uses the same 20 tasks and tag as full, with a $3 budget.
+  - Reason: with 4 easy train tasks, GEPA skips any minibatch where every score is perfect, so the proposer never runs.
+- Two things the plumbing test showed:
+  - `validate_agent_candidate` starts the tau2 MCP server on the host through `uv`, so `uv` must be on PATH. `30_optimize.sh` already adds `~/.local/bin`.
+  - On resume, `gepa_state.bin` holds pickled tau2 objects, so tau2 must be importable before it loads. Without that the run fails with `ModuleNotFoundError: tau2`. Fixed by exporting `PYTHONPATH=~/harness-work/tau2-bench/src` in `30_optimize.sh`.
+- The plumbing test passed end to end with the fake claude: proposer → validation → minibatch eval → resume.
+  - On resume the cost tracker restarts from $0 (it is not restored), and iteration folders are numbered again from iter_01.
+  - `--agent_file` takes a host path; runner.py mounts it into the container at `/workspace/_agent_config.py`.
