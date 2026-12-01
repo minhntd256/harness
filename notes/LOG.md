@@ -65,3 +65,16 @@
   - same: the 16 other tasks.
   - Net +3/60, i.e. +5 points. A sign test over the 4 tasks that changed is far from significant.
   - 11 tasks still pass 0/3 in both harnesses.
+
+## 2026-12-02: v2 setup
+- **patches/006-adapter-phase-tracking.patch**: gepa 0.1.4 passes `capture_traces=True` for child and valset evals too,
+  so the upstream adapter treated every eval as a "reflection" pass. As a result:
+  - `record_outcome` and `record_val_score` never ran, and the proposer memory held no scores. In seed1 all 25
+    proposals had a null subsample/val score, so Claude never saw which past proposals won.
+  - The final summary step crashed.
+  - The fix tracks the phase from the proposed candidate's hash: proposed → `candidate` → `valset`.
+- The v2 profile of `30_optimize.sh`:
+  - 15 reflection tasks plus 15 val tasks × 2 copies, giving 2 rollouts per val task (`scripts/11_make_gepa_v2_data.py`). All tasks come from the train split.
+  - `--max_time 900` and `--agent_batch_size 6`.
+- Test evals now use max_time 900 (run_test.yaml). Base and both optimised harnesses are re-evaluated at 900 so the comparison is fair.
+- `scripts/32_overnight_v2.sh` chains four steps: wait for the plumbing test, check that patch 006 records scores, run v2, then run the three test evals.

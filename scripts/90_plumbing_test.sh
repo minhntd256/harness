@@ -16,6 +16,14 @@ sed 's#^data_path:.*#data_path: "data/tau2_airline_stub.json"#' tasks/tau2_airli
 RUN=results/tau2_airline/local-agent_default/gepa/stubtest; rm -rf "$RUN"
 .venv/bin/python -W ignore -m src.gepa_optimize --config tasks/tau2_airline/gepa_stub.yaml \
   --model_name local-agent --reflection_lm claude-cli-opus --max_examples 4 --train_ratio 0.5 \
-  --max_cost 3 --no_improvement_patience 3 --run_dir "$RUN" > "$LOGD/plumbing-test.log" 2>&1
+  --max_cost 3 --no_improvement_patience 3 --max_time 900 --agent_batch_size 6 --run_dir "$RUN" > "$LOGD/plumbing-test.log" 2>&1
 echo "rc=$?  (full log: $LOGD/plumbing-test.log)"
 grep -iE "proposer|valid|cost\]|Iteration|Exception" "$RUN/gepa.log" | tail -15
+echo "== phases seen (expect seed, reflection, candidate; valset if a child was accepted)"
+grep -oE "\[iter [0-9]+, (seed|reflection|candidate|valset)\]" "$RUN/gepa.log" | awk '{print $3}' | sort | uniq -c
+echo "== proposer memory (expect subsample scores on proposals = patch 006 works)"
+.venv/bin/python - "$RUN/shared/proposal_memory/memory.json" <<'PY'
+import json, sys
+for r in json.load(open(sys.argv[1])):
+    print(r.get("iteration"), r.get("code_hash"), r.get("status"), r.get("subsample_score_sum"), r.get("val_score"))
+PY

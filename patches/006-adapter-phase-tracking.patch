@@ -1,0 +1,87 @@
+--- a/src/optimize/adapter.py
++++ b/src/optimize/adapter.py
+@@ -240,6 +240,10 @@
+         self._gepa_iter = 0
+         self._phase = "seed"
+         self._calls_since_reflection = 0
++        # local patch 006: gepa>=0.1.4 passes capture_traces=True for child and valset evals too, so the phase
++        # is tracked from the proposed candidate instead (candidate -> valset), not from capture_traces.
++        self._pending_hash: str | None = None
++        self._pending_stage: str | None = None
+         self._last_batch: list[dict] = []
+         self._last_results: list[dict] = []
+ 
+@@ -447,17 +451,20 @@
+         candidate: dict[str, str],
+         capture_traces: bool = False,
+     ) -> EvaluationBatch:
+-        is_reflection_pass = capture_traces
+-
+-        if is_reflection_pass:
++        capture = capture_traces
++        cand_hash = hash_text(candidate["agent_code"])
++        if self._pending_hash is not None and cand_hash == self._pending_hash:
++            self._phase = self._pending_stage
++            self._pending_stage = "valset"          # a later eval of this same child = full valset eval
++            self._calls_since_reflection += 1
++        elif self._gepa_iter == 0 and not capture:
++            self._phase = "seed"
++        else:
++            self._pending_hash = self._pending_stage = None
+             self._gepa_iter += 1
+             self._phase = "reflection"
+             self._calls_since_reflection = 0
+-        elif self._gepa_iter == 0:
+-            self._phase = "seed"
+-        else:
+-            self._calls_since_reflection += 1
+-            self._phase = "candidate" if self._calls_since_reflection == 1 else "valset"
++        is_reflection_pass = self._phase == "reflection"
+ 
+         self._last_batch = batch
+         phase_dir = self._phase_dir()
+@@ -478,11 +485,11 @@
+ 
+         outputs = []
+         scores = []
+-        trajectories = [] if is_reflection_pass else None
++        trajectories = [] if capture else None
+         for result in results_list:
+             outputs.append(result["output"])
+             scores.append(result["score"])
+-            if is_reflection_pass:
++            if capture:
+                 trajectories.append(result["trajectory"])
+ 
+         avg_score = sum(scores) / len(scores) if scores else 0.0
+@@ -505,7 +512,7 @@
+                 [ex.get("prompt", "")[:300] for ex in batch],
+                 str(self._phase_dir()),
+             )
+-        elif self._phase == "candidate":
++        elif self._phase == "candidate" and cand_hash in self.memory._by_hash:
+             self.memory.record_outcome(
+                 self._gepa_iter,
+                 candidate["agent_code"],
+@@ -515,7 +522,7 @@
+                 trajectory_dir=str(phase_dir),
+             )
+             self.memory.write_iteration_overview(self._iter_dir(), self._gepa_iter)
+-        elif self._phase == "valset":
++        elif self._phase == "valset" and cand_hash in self.memory._by_hash:
+             avg = sum(scores) / len(scores) if scores else 0.0
+             self.memory.record_val_score(
+                 hash_text(candidate["agent_code"]),
+@@ -654,6 +661,9 @@
+             components_to_update=components_to_update,
+             num_strategies=self.num_exploration,
+         )
+-        if len(all_proposals) == 1:
+-            return all_proposals[0]
+-        return self._select_best_of_n(all_proposals, self._last_batch)
++        chosen = (all_proposals[0] if len(all_proposals) == 1
++                  else self._select_best_of_n(all_proposals, self._last_batch))
++        h = hash_text(chosen["agent_code"])
++        if h != hash_text(candidate["agent_code"]):  # local patch 006
++            self._pending_hash, self._pending_stage = h, "candidate"
++        return chosen

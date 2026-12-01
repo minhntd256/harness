@@ -66,7 +66,8 @@ ENV
 umask 022
 sed -e 's#^data_path:.*#data_path: "data/tau2_airline_test.json"#' -e 's#^model_name:.*#model_name: "local-agent"#' \
     -e 's#^max_examples:.*#max_examples: 20#' -e 's#^n_responses:.*#n_responses: 3#' \
-    -e 's#^rollout_version:.*#rollout_version: base_test#' tasks/tau2_airline/run.yaml > tasks/tau2_airline/run_test.yaml
+    -e 's#^rollout_version:.*#rollout_version: base_test#' -e 's#^max_time:.*#max_time: 900#' \
+    tasks/tau2_airline/run.yaml > tasks/tau2_airline/run_test.yaml
 
 step "data (airline: 30 train then 20 test)"
 mkdir -p data
