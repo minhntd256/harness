@@ -116,3 +116,6 @@
     DB, plus COMMUNICATE when the task lists communicate_info; NL assertions are not scored. PASS = all of these met.
   - Data: 74 train, 40 test (`data/tau2_retail.json`, `data/tau2_retail_test.json`). `20_eval_harness.sh` takes `DOMAIN=retail`.
   - setup.sh on a fresh clone applies 001-007 and reproduces the live `src/` and data exactly.
+- **Retail baseline, Claude (Sonnet 5.5) as user simulator, 40 test tasks × 3, max_time 900 (2026-12-03 02:08 → 04:11):
+  PASS 61.7% (74/120)**, repo mean 65.8%. 672 proxy calls, 0 errors. 14 tasks pass 3/3, 5 tasks pass 0/3.
+  The overnight chain `33_overnight_retail.sh` (plumbing test → GEPA retail → test eval) starts after it.
