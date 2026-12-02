@@ -31,6 +31,10 @@
 | harness | PASS | repo mean | note |
 |---|---|---|---|
 | base (2026-12-01) | 38.3% (23/60) | 66.7% | 1 rollout timed out at 600 s; 13 tasks never pass; 7 tasks pass 3/3 |
+| optimised (GEPA seed1, best = iter-3 candidate, 2026-12-02) | 43.3% (26/60) | 69.2% | 6 rollouts timed out at 600 s (base: 2) |
+| base, max_time 900 (2026-12-02) | 36.7% (22/60) | 65.8% | |
+| GEPA v2 best, max_time 900 (2026-12-02) | **45.0% (27/60)** | 70.0% | see "v2 run" below |
+| GEPA seed1 best, max_time 900 (2026-12-02) | 38.3% (23/60) | 66.7% | the seed1 gain at 600 s did not hold |
 
 - **patches/005-adapter-reflective-dataset-shadowing.patch** fixes an upstream bug in
   `AgentOptimizationAdapter.make_reflective_dataset`.
@@ -45,7 +49,6 @@
 - The plumbing test passed end to end with the fake claude: proposer → validation → minibatch eval → resume.
   - On resume the cost tracker restarts from $0 (it is not restored), and iteration folders are numbered again from iter_01.
   - `--agent_file` takes a host path; runner.py mounts it into the container at `/workspace/_agent_config.py`.
-| optimised (GEPA seed1, best = iter-3 candidate, 2026-12-02) | 43.3% (26/60) | 69.2% | 6 rollouts timed out at 600 s (base: 2) |
 
 ### Optimisation run, seed1 (2026-12-01 15:11 → 2026-12-02 01:40, ~10.5 h, notional $18.5 of the $20 budget, no quota waits)
 - There were 25 Claude proposals. 15 of them passed the minibatch and were scored on the full val set (10 tasks × 1).
@@ -78,3 +81,18 @@
   - `--max_time 900` and `--agent_batch_size 6`.
 - Test evals now use max_time 900 (run_test.yaml). Base and both optimised harnesses are re-evaluated at 900 so the comparison is fair.
 - `scripts/32_overnight_v2.sh` chains four steps: wait for the plumbing test, check that patch 006 records scores, run v2, then run the three test evals.
+
+### v2 run (2026-12-02 04:16 → 19:17, ~15 h, 32 iterations, stopped at the $20 notional budget)
+- Patch 006 worked in the real run: every proposal has a subsample score, and accepted ones have a val score.
+- Val (15 train tasks × 2 rollouts, repo partial-credit mean): base 0.80, best 0.85 (program 8). 12 programs reached val.
+  - The v2 val set is much easier than seed1's (base 0.80 vs 0.50), so there was little room to show gains.
+  - One memory record (iteration 10) shows val 1.0 while GEPA reports best 0.85. Not yet checked.
+- Test split at max_time 900, per task (rollouts passed out of 3), v2best vs base900:
+  - better: tasks 2, 7, 8, 9, 12, 16 (+1 each), 18 (+1);
+  - worse: task 6 (−2);
+  - net +5/60 (36.7% → 45.0%). Sign test over the 8 tasks that changed: 7 up, 1 down, two-sided p ≈ 0.07.
+  - Almost every gain is 0/3 → 1/3 on a hard task, i.e. more consistent than before only at the margin.
+  - Tasks 4, 5, 11, 14, 15, 17 fail 0/3 under all three harnesses.
+- seed1best at 900 s: 38.3%, same as base. Its earlier +5 points at 600 s was noise.
+- Verdict so far: a small, not yet significant gain (~+8 points) from ~$20 of Claude proposals per run. Far from
+  "high accuracy": the 32B executor still fails 55% of test rollouts.
