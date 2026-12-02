@@ -96,3 +96,23 @@
 - seed1best at 900 s: 38.3%, same as base. Its earlier +5 points at 600 s was noise.
 - Verdict so far: a small, not yet significant gain (~+8 points) from ~$20 of Claude proposals per run. Far from
   "high accuracy": the 32B executor still fails 55% of test rollouts.
+
+## 2026-12-03: Claude as user simulator, retail domain
+- `scripts/claude_user_proxy.py`: an OpenAI-compatible `/v1/chat/completions` server that answers with one `claude -p`
+  call per user turn (Sonnet 5.5, effort low, no tools, no session, no settings/MCP, empty temp dir). It runs on the
+  Claude subscription, not an API key. The tau2 system prompt becomes `--system-prompt-file`; the role-flipped history
+  is rendered as an AGENT/CUSTOMER transcript. ~2 s per turn.
+- `scripts/22_eval_claude_user.sh` starts the proxy on the docker bridge (172.17.0.1:8787), switches `.env`'s user
+  simulator to `openai/claude-user` for the run (the original `.env` is restored on exit, since `src.utils` loads
+  `.env` with override=True), and runs `20_eval_harness.sh`. A usage-limit error is logged to
+  `logs/claude-user-quota-*.txt` and flagged, because those rollouts are then invalid.
+- Smoke tests (airline 1 task, retail 2 tasks): the simulated customer follows its scenario, including mid-call changes
+  of mind, and ends with `###STOP###` / `###TRANSFER###`. Failures seen were agent errors (unwarranted certificate,
+  exchange without confirmation).
+- **patches/007-tau2-retail.patch** adds task `tau2_retail`, ported from `tau2_airline`: setup, MCP server with the 16
+  retail tools, eval, seed agent code, runner mount, `tasks/tau2_retail/` (policy = tau2 retail policy.md). It reuses
+  the `tau2_airline:latest` image (the image is generic; tau2-bench is mounted).
+  - Scoring: tasks at this tau2 commit have reward_basis DB + NL_ASSERTION (an LLM judge, marked WIP in tau2). We score
+    DB, plus COMMUNICATE when the task lists communicate_info; NL assertions are not scored. PASS = all of these met.
+  - Data: 74 train, 40 test (`data/tau2_retail.json`, `data/tau2_retail_test.json`). `20_eval_harness.sh` takes `DOMAIN=retail`.
+  - setup.sh on a fresh clone applies 001-007 and reproduces the live `src/` and data exactly.

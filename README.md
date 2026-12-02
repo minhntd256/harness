@@ -38,7 +38,7 @@ bash setup.sh                      # idempotent; SKIP_DOCKER=1 to skip the image
 ```
 `setup.sh` does the following:
 1. Clones `slm-harness-adaptation@2d31e17` with the submodule `software-agent-sdk@89c21968`, and `tau2-bench@768f3d8f`.
-2. Applies `patches/001-006`.
+2. Applies `patches/001-007`.
 3. Runs `uv sync`.
 4. Writes `.env` and `configs/models.yaml`.
 5. Builds the data: 30 train tasks, then 20 test tasks.
@@ -64,6 +64,7 @@ Logs go to `logs/`.
 | 004 | Uses the tau2 COMMUNICATE scorer `substring`, because newer tau2 requires an explicit scorer. |
 | 005 | Fixes an upstream bug in `make_reflective_dataset`: a shadowed variable meant the proposer never ran. |
 | 006 | Fixes phase tracking in the adapter: gepa 0.1.4 passes `capture_traces=True` for every eval, so candidate/val scores were never recorded in the proposer memory. |
+| 007 | Adds the τ² **retail** domain as task `tau2_retail` (setup, MCP server, eval), ported from `tau2_airline`. Scores DB plus COMMUNICATE when listed; NL assertions are not scored. |
 
 ## Layout
 ```

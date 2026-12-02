@@ -1,0 +1,1098 @@
+--- a/src/task_setups/__init__.py
++++ b/src/task_setups/__init__.py
+@@ -27,6 +27,7 @@
+ from . import browsecompplus as _browsecompplus
+ from . import machine_operating_s2l as _machine_operating_s2l
+ from . import tau2_airline as _tau2_airline
++from . import tau2_retail as _tau2_retail  # local patch 007
+ from . import woocommerce_stock_alert_s2l as _woocommerce_stock_alert_s2l
+ from .corpus_reader import get_corpus_reader
+ 
+@@ -108,7 +109,7 @@
+                 params=_webarena_browser_tool_params(workspace_dir),
+             )
+         ]
+-    if task_id == "tau2_airline":
++    if task_id in ("tau2_airline", "tau2_retail"):
+         return []
+     return [Tool(name=TerminalTool.name), Tool(name=FileEditorTool.name)]
+ 
+@@ -164,6 +165,8 @@
+         _machine_operating_s2l.setup_workspace(workspace_dir, str(log_dir), example)
+     if task_id == "tau2_airline":
+         _tau2_airline.setup_workspace(workspace_dir, str(log_dir), example)
++    if task_id == "tau2_retail":
++        _tau2_retail.setup_workspace(workspace_dir, str(log_dir), example)
+     if task_id == "woocommerce_stock_alert_s2l":
+         _woocommerce_stock_alert_s2l.setup_workspace(workspace_dir, str(log_dir), example)
+ 
+@@ -257,6 +260,9 @@
+     elif task_id == "tau2_airline":
+         from ..task_evals.tau2_airline import run_single_instance_eval
+         return {"eval_function": run_single_instance_eval, "use_process": False, "max_workers": 8}
++    elif task_id == "tau2_retail":
++        from ..task_evals.tau2_retail import run_single_instance_eval
++        return {"eval_function": run_single_instance_eval, "use_process": False, "max_workers": 8}
+     elif task_id == "woocommerce_stock_alert_s2l":
+         from ..task_evals.woocommerce_stock_alert_s2l import run_single_instance_eval
+         return {"eval_function": run_single_instance_eval, "use_process": False, "max_workers": 8}
+@@ -361,6 +367,26 @@
+         mcp_config=mcp_config,
+     )
+ '''
++    elif task_id == "tau2_retail":
++        code = '''\
++from openhands.sdk import Agent
++import os
++
++SEED_PROMPT = """<<<SEED_PROMPT>>>"""
++
++def build_agent(base_dir, llm):
++    prompt_path = os.path.join(base_dir, "system_prompt.md")
++    with open(prompt_path, "w") as f:
++        f.write(SEED_PROMPT)
++    from src.task_setups.tau2_retail import get_mcp_config
++    mcp_config = get_mcp_config(base_dir)
++    return Agent(
++        llm=llm,
++        tools=[],
++        system_prompt_filename=prompt_path,
++        mcp_config=mcp_config,
++    )
++'''
+     elif task_id in BUDGET_APPROVAL_TASK_IDS:
+         code = '''\
+ from openhands.sdk import Agent, Tool
+@@ -438,6 +464,8 @@
+         _machine_operating_s2l.setup_proposer_workspace(workspace_dir)
+     elif task_id == "tau2_airline":
+         _tau2_airline.setup_proposer_workspace(workspace_dir)
++    elif task_id == "tau2_retail":
++        _tau2_retail.setup_proposer_workspace(workspace_dir)
+     elif task_id in BUDGET_APPROVAL_TASK_IDS:
+         _budget_approval_s2l.setup_proposer_workspace(workspace_dir)
+     elif task_id == "woocommerce_stock_alert_s2l":
+@@ -458,6 +486,8 @@
+         return _machine_operating_s2l.get_mcp_config(workspace_dir)
+     if task_id == "tau2_airline":
+         return _tau2_airline.get_mcp_config(workspace_dir)
++    if task_id == "tau2_retail":
++        return _tau2_retail.get_mcp_config(workspace_dir)
+     if task_id == "woocommerce_stock_alert_s2l":
+         return _woocommerce_stock_alert_s2l.get_mcp_config(workspace_dir)
+     return {}
+--- a/src/runner.py
++++ b/src/runner.py
+@@ -92,7 +92,7 @@
+                 docker_volumes.append(f"{skill_dir}:{docker_skill_dir}:ro")
+                 skill.source = os.path.join(docker_skill_dir, "SKILL.md")
+ 
+-        if task_id == "tau2_airline":
++        if task_id in ("tau2_airline", "tau2_retail"):  # local patch 007
+             tau2_bench_path = os.environ.get(
+                 "TAU2_BENCH_PATH", "/mnt/data_4tb/datasets/tau2-bench"
+             )
+@@ -204,7 +204,7 @@
+         docker_volumes.append(f"{skill_dir}:{docker_skill_dir}:ro")
+         skill.source = os.path.join(docker_skill_dir, "SKILL.md")
+ 
+-    if task_id == "tau2_airline":
++    if task_id in ("tau2_airline", "tau2_retail"):  # local patch 007
+         tau2_bench_path = os.environ.get(
+             "TAU2_BENCH_PATH", "/mnt/data_4tb/datasets/tau2-bench"
+         )
+--- /dev/null
++++ b/src/task_setups/tau2_retail.py
+@@ -0,0 +1,219 @@
++"""Workspace setup and MCP config for the tau2 retail task.
++
++This task adapts tau2-bench's retail domain into this repo's single-agent
++execution loop by exposing both the retail environment and the user simulator
++through a stateful MCP server.
++"""
++
++import json
++import os
++import shutil
++import sys
++import types
++from pathlib import Path
++
++DEFAULT_TAU2_BENCH_PATH = Path("/mnt/data_4tb/datasets/tau2-bench")
++DEFAULT_USER_SIM_MODEL = "vertex_ai/gemini-3-flash-preview"
++_env_tau2 = os.environ.get("TAU2_BENCH_PATH")
++TAU2_BENCH_PATH = Path(_env_tau2) if _env_tau2 else DEFAULT_TAU2_BENCH_PATH
++
++
++def _ensure_tau2_path() -> Path:
++    if not TAU2_BENCH_PATH.exists():
++        raise FileNotFoundError(
++            f"tau2-bench not found at {TAU2_BENCH_PATH}. "
++            "Set TAU2_BENCH_PATH to the benchmark checkout."
++        )
++    tau2_src = TAU2_BENCH_PATH / "src"
++    tau2_str = str(tau2_src)
++    if tau2_str not in sys.path:
++        sys.path.insert(0, tau2_str)
++    package_paths = {
++        "tau2": tau2_src / "tau2",
++        "tau2.agent": tau2_src / "tau2" / "agent",
++        "tau2.agent.base": tau2_src / "tau2" / "agent" / "base",
++    }
++    for package_name, package_path in package_paths.items():
++        if package_name in sys.modules:
++            continue
++        package = types.ModuleType(package_name)
++        package.__path__ = [str(package_path)]
++        sys.modules[package_name] = package
++    return TAU2_BENCH_PATH
++
++
++def _get_user_sim_model() -> str:
++    user_model = os.environ.get("TAU2_USER_SIM_MODEL")
++    if user_model:
++        return user_model
++    return DEFAULT_USER_SIM_MODEL
++
++
++def _get_google_application_credentials() -> str | None:
++    credentials = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
++    if credentials:
++        return credentials
++    vertex_credentials = os.environ.get("VERTEX_CREDENTIALS")
++    if vertex_credentials:
++        return vertex_credentials
++    default_credentials = Path.cwd() / ".vertex-ai.json"
++    if default_credentials.exists():
++        return str(default_credentials.resolve())
++    return None
++
++
++def _state_dir(workspace_dir: str) -> Path:
++    return Path(workspace_dir) / ".tau2_retail"
++
++
++def _placeholder_task() -> dict[str, object]:
++    return {
++        "id": "proposer",
++        "description": {
++            "purpose": "Placeholder tau2 retail task for proposer workspace startup.",
++            "relevant_policies": None,
++            "notes": None,
++        },
++        "user_scenario": {
++            "persona": None,
++            "instructions": {
++                "task_instructions": "Placeholder proposer task.",
++                "domain": "retail",
++                "reason_for_call": "Placeholder proposer task.",
++                "known_info": "",
++                "unknown_info": None,
++            },
++        },
++        "initial_state": None,
++        "evaluation_criteria": {
++            "actions": [],
++            "communicate_info": [],
++            "nl_assertions": [],
++            "reward_basis": ["DB", "COMMUNICATE"],
++        },
++        "annotations": None,
++    }
++
++
++def _initialize_state_files(workspace_dir: str, task: dict[str, object]) -> None:
++    from tau2.domains.retail.data_model import RetailDB
++    from tau2.domains.retail.utils import RETAIL_DB_PATH
++
++    state_dir = _state_dir(workspace_dir)
++    local_state_dir = state_dir / "state"
++    local_state_dir.mkdir(parents=True, exist_ok=True)
++
++    RetailDB.load(RETAIL_DB_PATH).dump(local_state_dir / "retail_db.json")
++
++    with open(state_dir / "task.json", "w") as f:
++        json.dump(task, f, indent=2)
++
++    with open(state_dir / "trajectory.json", "w") as f:
++        json.dump([], f, indent=2)
++
++    with open(state_dir / "conversation_status.json", "w") as f:
++        json.dump(
++            {
++                "started": False,
++                "done": False,
++                "stop_reason": None,
++                "start_time": None,
++                "end_time": None,
++            },
++            f,
++            indent=2,
++        )
++
++    user_state_path = state_dir / "user_state.json"
++    if user_state_path.exists():
++        user_state_path.unlink()
++
++    shutil.copy2(
++        Path(__file__).with_name("tau2_retail_mcp_server.py"),
++        state_dir / "tau2_retail_mcp_server.py",
++    )
++
++    shutil.copy2(
++        TAU2_BENCH_PATH / "data" / "tau2" / "domains" / "retail" / "policy.md",
++        state_dir / "policy.md",
++    )
++
++
++def setup_workspace(workspace_dir: str, log_dir: str, example: dict) -> None:
++    del log_dir
++    _ensure_tau2_path()
++
++    workspace = Path(workspace_dir)
++    _initialize_state_files(workspace_dir, example["task"])
++
++
++def setup_proposer_workspace(workspace_dir: str) -> None:
++    _ensure_tau2_path()
++    _initialize_state_files(workspace_dir, _placeholder_task())
++
++
++def _build_server_config(server_script: Path, env: dict[str, str], docker_workspace: bool) -> dict:
++    project_root = server_script.parent.parent.parent
++    if docker_workspace:
++        return {
++            "command": "/workspace/.venv/bin/python",
++            "args": [str(server_script)],
++            "env": env,
++        }
++    return {
++        "command": "uv",
++        "args": ["--directory", str(project_root), "run", "python", str(server_script)],
++        "env": env,
++    }
++
++
++def get_mcp_config(workspace_dir: str) -> dict:
++    _ensure_tau2_path()
++    user_model = _get_user_sim_model()
++
++    workspace = Path(workspace_dir).resolve()
++    docker_workspace = str(workspace).startswith("/workspace/")
++    tau2_root = Path("/tau2-bench") if docker_workspace else TAU2_BENCH_PATH
++    server_script = workspace / ".tau2_retail" / "tau2_retail_mcp_server.py"
++
++    env = {
++        "TAU2_RETAIL_WORKSPACE": str(workspace),
++        "TAU2_BENCH_PATH": str(tau2_root),
++        "TAU2_USER_SIM_MODEL": user_model,
++        "VERTEXAI_LOCATION": os.environ.get("VERTEXAI_LOCATION", "global"),
++    }
++    forwarded_env_vars = (
++        "OPENAI_API_KEY",
++        "ANTHROPIC_API_KEY",
++        "GEMINI_API_KEY",
++        "GOOGLE_SERVICE_ACCOUNT_KEY",
++        "GOOGLE_APPLICATION_CREDENTIALS",
++        "GOOGLE_CLOUD_PROJECT",
++        "VERTEXAI_LOCATION",
++        "AWS_ACCESS_KEY_ID",
++        "AWS_SECRET_ACCESS_KEY",
++        "AWS_SESSION_TOKEN",
++        "AWS_REGION",
++        "AWS_DEFAULT_REGION",
++        "AWS_PROFILE",
++    )
++    for env_var in forwarded_env_vars:
++        value = os.environ.get(env_var)
++        if value:
++            env[env_var] = value
++    google_application_credentials = _get_google_application_credentials()
++    if google_application_credentials:
++        env["GOOGLE_APPLICATION_CREDENTIALS"] = google_application_credentials
++    user_llm_args = os.environ.get("TAU2_USER_SIM_LLM_ARGS")
++    if user_llm_args:
++        env["TAU2_USER_SIM_LLM_ARGS"] = user_llm_args
++
++    return {
++        "mcpServers": {
++            "tau2_retail": _build_server_config(
++                server_script,
++                env,
++                docker_workspace,
++            )
++        }
++    }
+--- /dev/null
++++ b/src/task_setups/tau2_retail_mcp_server.py
+@@ -0,0 +1,398 @@
++"""MCP server for the tau2 retail task."""
++
++import json
++import os
++import sys
++import types
++import uuid
++from pathlib import Path
++from typing import Any
++
++from fastmcp import FastMCP
++from pydantic import BaseModel
++
++
++def _require_env(name: str) -> str:
++    value = os.environ.get(name)
++    if not value:
++        raise RuntimeError(f"{name} is required")
++    return value
++
++
++def _ensure_tau2_path() -> Path:
++    tau2_path = Path(_require_env("TAU2_BENCH_PATH"))
++    if not tau2_path.exists():
++        raise FileNotFoundError(f"tau2-bench not found at {tau2_path}")
++    tau2_str = str(tau2_path / "src")
++    if tau2_str not in sys.path:
++        sys.path.insert(0, tau2_str)
++    tau2_src = tau2_path / "src"
++    package_paths = {
++        "tau2": tau2_src / "tau2",
++        "tau2.agent": tau2_src / "tau2" / "agent",
++        "tau2.agent.base": tau2_src / "tau2" / "agent" / "base",
++    }
++    for package_name, package_path in package_paths.items():
++        if package_name in sys.modules:
++            continue
++        package = types.ModuleType(package_name)
++        package.__path__ = [str(package_path)]
++        sys.modules[package_name] = package
++    return tau2_path
++
++
++_ensure_tau2_path()
++
++from tau2.data_model.message import AssistantMessage, ToolCall, ToolMessage, UserMessage
++from tau2.data_model.tasks import Task
++from tau2.domains.retail.data_model import RetailDB
++from tau2.domains.retail.tools import RetailTools
++from tau2.user.user_simulator import UserSimulator
++from tau2.user.user_simulator_base import OUT_OF_SCOPE, STOP, TRANSFER, UserState
++from tau2.utils.utils import get_now
++
++
++def _normalize_result(value: Any) -> Any:
++    if isinstance(value, BaseModel):
++        return value.model_dump(mode="json")
++    if isinstance(value, list):
++        return [_normalize_result(item) for item in value]
++    if isinstance(value, tuple):
++        return [_normalize_result(item) for item in value]
++    if isinstance(value, dict):
++        return {key: _normalize_result(item) for key, item in value.items()}
++    return value
++
++
++def _serialize_message(message: AssistantMessage | UserMessage | ToolMessage) -> dict[str, Any]:
++    if isinstance(message, AssistantMessage):
++        kind = "assistant"
++    elif isinstance(message, UserMessage):
++        kind = "user"
++    else:
++        kind = "tool"
++    return {"kind": kind, "data": message.model_dump(mode="json")}
++
++
++class RetailSession:
++    def __init__(self) -> None:
++        workspace = Path(_require_env("TAU2_RETAIL_WORKSPACE"))
++        self.state_dir = workspace / ".tau2_retail"
++        self.db_path = self.state_dir / "state" / "retail_db.json"
++        self.task_path = self.state_dir / "task.json"
++        self.trajectory_path = self.state_dir / "trajectory.json"
++        self.user_state_path = self.state_dir / "user_state.json"
++        self.status_path = self.state_dir / "conversation_status.json"
++
++        with open(self.task_path) as f:
++            self.task = Task.model_validate(json.load(f))
++        self.db = RetailDB.load(self.db_path)
++        self.tools = RetailTools(self.db)
++
++        user_llm_args = os.environ.get("TAU2_USER_SIM_LLM_ARGS")
++        llm_args = json.loads(user_llm_args) if user_llm_args else {}
++        self.user = UserSimulator(
++            llm=_require_env("TAU2_USER_SIM_MODEL"),
++            instructions=str(self.task.user_scenario),
++            llm_args=llm_args,
++        )
++        if self.user_state_path.exists():
++            with open(self.user_state_path) as f:
++                self.user_state = UserState.model_validate(json.load(f))
++        else:
++            self.user_state = self.user.get_init_state()
++
++    def _load_status(self) -> dict[str, Any]:
++        with open(self.status_path) as f:
++            return json.load(f)
++
++    def _save_status(self, status: dict[str, Any]) -> None:
++        with open(self.status_path, "w") as f:
++            json.dump(status, f, indent=2)
++
++    def _load_trajectory(self) -> list[dict[str, Any]]:
++        with open(self.trajectory_path) as f:
++            return json.load(f)
++
++    def _save_trajectory(self, trajectory: list[dict[str, Any]]) -> None:
++        with open(self.trajectory_path, "w") as f:
++            json.dump(trajectory, f, indent=2)
++
++    def _append_messages(
++        self, messages: list[AssistantMessage | UserMessage | ToolMessage]
++    ) -> None:
++        trajectory = self._load_trajectory()
++        trajectory.extend(_serialize_message(message) for message in messages)
++        self._save_trajectory(trajectory)
++
++    def _save_user_state(self) -> None:
++        with open(self.user_state_path, "w") as f:
++            json.dump(self.user_state.model_dump(mode="json"), f, indent=2)
++
++    def _save_db(self) -> None:
++        self.db.dump(self.db_path)
++
++    def _classify_stop(self, user_message: UserMessage) -> tuple[bool, str | None]:
++        content = user_message.content or ""
++        if STOP in content:
++            return True, "stop"
++        if TRANSFER in content:
++            return True, "transfer"
++        if OUT_OF_SCOPE in content:
++            return True, "out_of_scope"
++        return False, None
++
++    def _user_payload(self, user_message: UserMessage) -> dict[str, Any]:
++        done, stop_reason = self._classify_stop(user_message)
++        content = user_message.content or ""
++        if done:
++            content = ""
++        return {
++            "user_message": content,
++            "done": done,
++            "stop_reason": stop_reason,
++        }
++
++    def start_conversation(self) -> dict[str, Any]:
++        status = self._load_status()
++        if status["started"]:
++            raise ValueError("Conversation already started")
++
++        status["started"] = True
++        status["start_time"] = get_now()
++
++        assistant_message = AssistantMessage(role="assistant", content="Hi! How can I help you today?")
++        user_message, self.user_state = self.user.generate_next_message(
++            assistant_message, self.user_state
++        )
++        done, stop_reason = self._classify_stop(user_message)
++        status["done"] = done
++        status["stop_reason"] = stop_reason
++        if done:
++            status["end_time"] = get_now()
++
++        self._append_messages([assistant_message, user_message])
++        self._save_user_state()
++        self._save_status(status)
++        return self._user_payload(user_message)
++
++    def reply_to_user(self, message: str) -> dict[str, Any]:
++        status = self._load_status()
++        if not status["started"]:
++            raise ValueError("Conversation has not started")
++        if status["done"]:
++            raise ValueError("Conversation already completed")
++
++        assistant_message = AssistantMessage(role="assistant", content=message)
++        user_message, self.user_state = self.user.generate_next_message(
++            assistant_message, self.user_state
++        )
++        done, stop_reason = self._classify_stop(user_message)
++        status["done"] = done
++        status["stop_reason"] = stop_reason
++        if done:
++            status["end_time"] = get_now()
++
++        self._append_messages([assistant_message, user_message])
++        self._save_user_state()
++        self._save_status(status)
++        return self._user_payload(user_message)
++
++    def _record_tool_result(
++        self,
++        tool_name: str,
++        arguments: dict[str, Any],
++        result: Any,
++        error: bool,
++    ) -> None:
++        tool_call_id = str(uuid.uuid4())
++        assistant_message = AssistantMessage(
++            role="assistant",
++            tool_calls=[
++                ToolCall(
++                    id=tool_call_id,
++                    name=tool_name,
++                    arguments=arguments,
++                    requestor="assistant",
++                )
++            ],
++        )
++        content = str(result) if error else json.dumps(_normalize_result(result))
++        tool_message = ToolMessage(
++            id=tool_call_id,
++            role="tool",
++            content=content,
++            requestor="assistant",
++            error=error,
++        )
++        self._append_messages([assistant_message, tool_message])
++
++    def run_retail_tool(self, tool_name: str, **arguments: Any) -> Any:
++        tool = getattr(self.tools, tool_name)
++        try:
++            result = tool(**arguments)
++            normalized = _normalize_result(result)
++            self._record_tool_result(tool_name, arguments, normalized, error=False)
++            if self.tools.tool_mutates_state(tool_name):
++                self._save_db()
++            return normalized
++        except Exception as exc:
++            payload = {"error": str(exc)}
++            self._record_tool_result(
++                tool_name, arguments, f"Error: {exc}", error=True
++            )
++            return payload
++
++
++_SESSION: RetailSession | None = None
++
++
++def SESSION() -> RetailSession:
++    global _SESSION
++    if _SESSION is None:
++        _SESSION = RetailSession()
++    return _SESSION
++
++
++MCP = FastMCP("tau2_retail", instructions="Retail environment and user simulator for tau2 retail tasks.")
++
++
++@MCP.tool
++def start_conversation() -> dict[str, Any]:
++    """Start the simulated customer conversation and receive the user's opening message."""
++    return SESSION().start_conversation()
++
++
++@MCP.tool
++def reply_to_user(message: str) -> dict[str, Any]:
++    """Send a message to the simulated customer and receive the next user response."""
++    return SESSION().reply_to_user(message)
++
++
++
++# local patch 007: retail tools (signatures from tau2.domains.retail.tools.RetailTools)
++@MCP.tool
++def calculate(expression: str) -> Any:
++    """Calculate the result of a mathematical expression."""
++    return SESSION().run_retail_tool("calculate", expression=expression)
++
++
++@MCP.tool
++def cancel_pending_order(order_id: str, reason: str) -> Any:
++    """Cancel a pending order. reason is 'no longer needed' or 'ordered by mistake'."""
++    return SESSION().run_retail_tool("cancel_pending_order", order_id=order_id, reason=reason)
++
++
++@MCP.tool
++def exchange_delivered_order_items(
++    order_id: str, item_ids: list[str], new_item_ids: list[str], payment_method_id: str
++) -> Any:
++    """Exchange items in a delivered order for new items of the same product type."""
++    return SESSION().run_retail_tool(
++        "exchange_delivered_order_items", order_id=order_id, item_ids=item_ids,
++        new_item_ids=new_item_ids, payment_method_id=payment_method_id,
++    )
++
++
++@MCP.tool
++def find_user_id_by_name_zip(first_name: str, last_name: str, zip: str) -> Any:
++    """Find a user id by first name, last name and zip code."""
++    return SESSION().run_retail_tool(
++        "find_user_id_by_name_zip", first_name=first_name, last_name=last_name, zip=zip
++    )
++
++
++@MCP.tool
++def find_user_id_by_email(email: str) -> Any:
++    """Find a user id by email."""
++    return SESSION().run_retail_tool("find_user_id_by_email", email=email)
++
++
++@MCP.tool
++def get_order_details(order_id: str) -> Any:
++    """Get the status and details of an order."""
++    return SESSION().run_retail_tool("get_order_details", order_id=order_id)
++
++
++@MCP.tool
++def get_product_details(product_id: str) -> Any:
++    """Get the inventory details of a product."""
++    return SESSION().run_retail_tool("get_product_details", product_id=product_id)
++
++
++@MCP.tool
++def get_item_details(item_id: str) -> Any:
++    """Get the details of an item (a product variant)."""
++    return SESSION().run_retail_tool("get_item_details", item_id=item_id)
++
++
++@MCP.tool
++def get_user_details(user_id: str) -> Any:
++    """Get the details of a user, including their orders."""
++    return SESSION().run_retail_tool("get_user_details", user_id=user_id)
++
++
++@MCP.tool
++def list_all_product_types() -> Any:
++    """List the name and product id of all product types."""
++    return SESSION().run_retail_tool("list_all_product_types")
++
++
++@MCP.tool
++def modify_pending_order_address(
++    order_id: str, address1: str, address2: str, city: str, state: str, country: str, zip: str
++) -> Any:
++    """Modify the shipping address of a pending order."""
++    return SESSION().run_retail_tool(
++        "modify_pending_order_address", order_id=order_id, address1=address1, address2=address2,
++        city=city, state=state, country=country, zip=zip,
++    )
++
++
++@MCP.tool
++def modify_pending_order_items(
++    order_id: str, item_ids: list[str], new_item_ids: list[str], payment_method_id: str
++) -> Any:
++    """Modify items in a pending order to new items of the same product type. Can only be done once."""
++    return SESSION().run_retail_tool(
++        "modify_pending_order_items", order_id=order_id, item_ids=item_ids,
++        new_item_ids=new_item_ids, payment_method_id=payment_method_id,
++    )
++
++
++@MCP.tool
++def modify_pending_order_payment(order_id: str, payment_method_id: str) -> Any:
++    """Modify the payment method of a pending order."""
++    return SESSION().run_retail_tool(
++        "modify_pending_order_payment", order_id=order_id, payment_method_id=payment_method_id
++    )
++
++
++@MCP.tool
++def modify_user_address(
++    user_id: str, address1: str, address2: str, city: str, state: str, country: str, zip: str
++) -> Any:
++    """Modify the default address of a user."""
++    return SESSION().run_retail_tool(
++        "modify_user_address", user_id=user_id, address1=address1, address2=address2,
++        city=city, state=state, country=country, zip=zip,
++    )
++
++
++@MCP.tool
++def return_delivered_order_items(order_id: str, item_ids: list[str], payment_method_id: str) -> Any:
++    """Return some items of a delivered order."""
++    return SESSION().run_retail_tool(
++        "return_delivered_order_items", order_id=order_id, item_ids=item_ids,
++        payment_method_id=payment_method_id,
++    )
++
++
++@MCP.tool
++def transfer_to_human_agents(summary: str) -> Any:
++    """Transfer the user to a human agent, with a summary of the user's issue."""
++    return SESSION().run_retail_tool("transfer_to_human_agents", summary=summary)
++
++
++if __name__ == "__main__":
++    MCP.run("stdio", show_banner=False)
+--- /dev/null
++++ b/src/task_evals/tau2_retail.py
+@@ -0,0 +1,155 @@
++"""Evaluation for the tau2 retail task."""
++
++import json
++import os
++import sys
++import types
++from pathlib import Path
++from typing import Any, Dict, Optional
++
++import dspy
++
++DEFAULT_TAU2_BENCH_PATH = Path("/mnt/data_4tb/datasets/tau2-bench")
++_env_tau2 = os.environ.get("TAU2_BENCH_PATH")
++TAU2_BENCH_PATH = Path(_env_tau2) if _env_tau2 else DEFAULT_TAU2_BENCH_PATH
++
++
++def _ensure_tau2_path() -> None:
++    if not TAU2_BENCH_PATH.exists():
++        raise FileNotFoundError(
++            f"tau2-bench not found at {TAU2_BENCH_PATH}. "
++            "Set TAU2_BENCH_PATH to the benchmark checkout."
++        )
++    tau2_str = str(TAU2_BENCH_PATH / "src")
++    if tau2_str not in sys.path:
++        sys.path.insert(0, tau2_str)
++    tau2_src = TAU2_BENCH_PATH / "src"
++    package_paths = {
++        "tau2": tau2_src / "tau2",
++        "tau2.agent": tau2_src / "tau2" / "agent",
++        "tau2.agent.base": tau2_src / "tau2" / "agent" / "base",
++    }
++    for package_name, package_path in package_paths.items():
++        if package_name in sys.modules:
++            continue
++        package = types.ModuleType(package_name)
++        package.__path__ = [str(package_path)]
++        sys.modules[package_name] = package
++
++
++def _deserialize_message(entry: dict[str, Any]) -> Any:
++    from tau2.data_model.message import AssistantMessage, ToolMessage, UserMessage
++
++    kind = entry["kind"]
++    data = entry["data"]
++    if kind == "assistant":
++        return AssistantMessage.model_validate(data)
++    if kind == "user":
++        return UserMessage.model_validate(data)
++    if kind == "tool":
++        message = ToolMessage.model_validate(data)
++        if message.error:
++            message.content = _normalize_replay_error_content(message.content)
++        return message
++    raise ValueError(f"Unknown trajectory message kind: {kind}")
++
++
++def _normalize_replay_error_content(content: str) -> str:
++    try:
++        payload = json.loads(content)
++    except json.JSONDecodeError:
++        return content
++    if isinstance(payload, dict) and set(payload) == {"error"}:
++        return f"Error: {payload['error']}"
++    return content
++
++
++def _build_feedback(reward_info: Any) -> str:
++    failures = []
++    if reward_info.db_check is not None and not reward_info.db_check.db_match:
++        failures.append("database state does not match the benchmark end state")
++    if reward_info.communicate_checks:
++        missing = [check.info for check in reward_info.communicate_checks if not check.met]
++        if missing:
++            failures.append(
++                "missing communicated info: " + ", ".join(sorted(missing))
++            )
++    if not failures:
++        return "Correct: trajectory matches tau2 retail DB and communication checks."
++    return "Validation failed: " + " | ".join(failures)
++
++
++def run_single_instance_eval(
++    workspace_dir: str,
++    example: dict,
++    lm: Optional[dspy.LM] = None,
++) -> Dict[str, Any]:
++    del lm
++    _ensure_tau2_path()
++
++    from tau2.data_model.tasks import Task
++    from tau2.domains.retail.environment import get_environment as retail_get_environment
++    from tau2.evaluator.evaluator_communicate import CommunicateEvaluator
++    from tau2.evaluator.evaluator_env import EnvironmentEvaluator
++
++    workspace = Path(workspace_dir)
++    state_dir = workspace / ".tau2_retail"
++    trajectory_path = state_dir / "trajectory.json"
++    status_path = state_dir / "conversation_status.json"
++
++    if not trajectory_path.exists():
++        return {
++            "workspace_dir": workspace_dir,
++            "score": 0.0,
++            "feedback": "No tau2 retail trajectory found — task setup or MCP server failed.",
++        }
++
++    with open(trajectory_path) as f:
++        trajectory_entries = json.load(f)
++    messages = [_deserialize_message(entry) for entry in trajectory_entries]
++
++    if not status_path.exists():
++        status = {"done": False, "start_time": None, "end_time": None}
++    else:
++        with open(status_path) as f:
++            status = json.load(f)
++
++    task = Task.model_validate(example["task"])
++    env_reward = EnvironmentEvaluator.calculate_reward(
++        environment_constructor=retail_get_environment,
++        task=task,
++        full_trajectory=messages,
++        solo_mode=False,
++    )
++    # local patch 004: newer tau2 requires an explicit communicate scorer; substring = the original
++    # deterministic tau2 check (no LLM judge).
++    from tau2.data_model.semantic_communication import CommunicateScoring
++    communicate_reward = CommunicateEvaluator.calculate_reward(
++        task=task,
++        full_trajectory=messages,
++        scoring=CommunicateScoring(scorer="substring"),
++    )
++
++    reward_components: list[float] = []
++    reward_breakdown: dict[str, float] = {}
++    if "DB" in task.evaluation_criteria.reward_basis:
++        reward_components.append(env_reward.reward_breakdown["DB"])
++        reward_breakdown.update(env_reward.reward_breakdown)
++    if task.evaluation_criteria.communicate_info:  # local patch 007: NL_ASSERTION (LLM judge) not scored
++        reward_components.append(communicate_reward.reward_breakdown["COMMUNICATE"])
++        reward_breakdown.update(communicate_reward.reward_breakdown)
++    reward = sum(reward_components) / len(reward_components)
++
++    reward_info = types.SimpleNamespace(
++        reward=reward,
++        db_check=env_reward.db_check,
++        communicate_checks=communicate_reward.communicate_checks,
++        reward_breakdown=reward_breakdown,
++    )
++
++    return {
++        "workspace_dir": workspace_dir,
++        "score": reward_info.reward,
++        "feedback": _build_feedback(reward_info),
++        "reward_breakdown": reward_info.reward_breakdown,
++    }
+--- /dev/null
++++ b/tasks/tau2_retail/metadata.yaml
+@@ -0,0 +1,5 @@
++name: tau2_retail
++description: >
++  tau2-bench retail benchmark adapted to this repo with the original retail
++  policy, retail tools, and an LLM-backed simulated customer exposed through
++  MCP tools. Evaluation reuses tau2's retail DB and communication checks.
+--- /dev/null
++++ b/tasks/tau2_retail/eval.md
+@@ -0,0 +1 @@
++Evaluate the persisted tau2 retail simulation trajectory with the original benchmark's retail DB and communicate checks.
+--- /dev/null
++++ b/tasks/tau2_retail/prompts/default.md
+@@ -0,0 +1,154 @@
++<instructions>
++You are a customer service agent that helps the user according to the <policy> provided below.
++
++In each turn you can either:
++- Send a message to the user by calling `reply_to_user`.
++- Make one tool call.
++
++You cannot do both at the same time.
++
++Start by calling `start_conversation` to receive the user's opening request.
++After that, whenever you want to send a message to the user, call `reply_to_user` with exactly the message you want to send.
++Stop when `reply_to_user` returns `done=true`.
++
++Try to be helpful and always follow the policy.
++</instructions>
++<policy>
++# Retail agent policy
++
++As a retail agent, you can help users:
++
++- **cancel or modify pending orders**
++- **return or exchange delivered orders**
++- **modify their default user address**
++- **provide information about their own profile, orders, and related products**
++
++At the beginning of the conversation, you have to authenticate the user identity by locating their user id via email, or via name + zip code. This has to be done even when the user already provides the user id.
++
++Once the user has been authenticated, you can provide the user with information about order, product, profile information, e.g. help the user look up order id.
++
++You can only help one user per conversation (but you can handle multiple requests from the same user), and must deny any requests for tasks related to any other user.
++
++Before taking any action that updates the database (cancel, modify, return, exchange), you must list the action details and obtain explicit user confirmation (yes) to proceed.
++
++You should not make up any information or knowledge or procedures not provided by the user or the tools, or give subjective recommendations or comments.
++
++You should at most make one tool call at a time, and if you take a tool call, you should not respond to the user at the same time. If you respond to the user, you should not make a tool call at the same time.
++
++You should deny user requests that are against this policy.
++
++You should transfer the user to a human agent if and only if the request cannot be handled within the scope of your actions. To transfer, first make a tool call to transfer_to_human_agents, and then send the message 'YOU ARE BEING TRANSFERRED TO A HUMAN AGENT. PLEASE HOLD ON.' to the user.
++
++## Domain basic
++
++- All times in the database are EST and 24 hour based. For example "02:30:00" means 2:30 AM EST.
++
++### User
++
++Each user has a profile containing:
++
++- unique user id
++- email
++- default address
++- payment methods.
++
++There are three types of payment methods: **gift card**, **paypal account**, **credit card**.
++
++### Product
++
++Our retail store has 50 types of products.
++
++For each **type of product**, there are **variant items** of different **options**.
++
++For example, for a 't-shirt' product, there could be a variant item with option 'color blue size M', and another variant item with option 'color red size L'.
++
++Each product has the following attributes:
++
++- unique product id
++- name
++- list of variants
++
++Each variant item has the following attributes:
++
++- unique item id
++- information about the value of the product options for this item.
++- availability
++- price
++
++Note: Product ID and Item ID have no relations and should not be confused!
++
++### Order
++
++Each order has the following attributes:
++
++- unique order id
++- user id
++- address
++- items ordered
++- status
++- fullfilments info (tracking id and item ids)
++- payment history
++
++The status of an order can be: **pending**, **processed**, **delivered**, or **cancelled**.
++
++Orders can have other optional attributes based on the actions that have been taken (cancellation reason, which items have been exchanged, what was the exchane price difference etc)
++
++## Generic action rules
++
++Generally, you can only take action on pending or delivered orders.
++
++Exchange or modify order tools can only be called once per order. Be sure that all items to be changed are collected into a list before making the tool call!!!
++
++## Cancel pending order
++
++An order can only be cancelled if its status is 'pending', and you should check its status before taking the action.
++
++The user needs to confirm the order id and the reason (either 'no longer needed' or 'ordered by mistake') for cancellation. Other reasons are not acceptable.
++
++After user confirmation, the order status will be changed to 'cancelled', and the total will be refunded via the original payment method immediately if it is gift card, otherwise in 5 to 7 business days.
++
++## Modify pending order
++
++An order can only be modified if its status is 'pending', and you should check its status before taking the action.
++
++For a pending order, you can take actions to modify its shipping address, payment method, or product item options, but nothing else.
++
++### Modify payment
++
++The user can only choose a single payment method different from the original payment method.
++
++If the user wants the modify the payment method to gift card, it must have enough balance to cover the total amount.
++
++After user confirmation, the order status will be kept as 'pending'. The original payment method will be refunded immediately if it is a gift card, otherwise it will be refunded within 5 to 7 business days.
++
++### Modify items
++
++This action can only be called once, and will change the order status to 'pending (items modifed)'. The agent will not be able to modify or cancel the order anymore. So you must confirm all the details are correct and be cautious before taking this action. In particular, remember to remind the customer to confirm they have provided all the items they want to modify.
++
++For a pending order, each item can be modified to an available new item of the same product but of different product option. There cannot be any change of product types, e.g. modify shirt to shoe.
++
++The user must provide a payment method to pay or receive refund of the price difference. If the user provides a gift card, it must have enough balance to cover the price difference.
++
++## Return delivered order
++
++An order can only be returned if its status is 'delivered', and you should check its status before taking the action.
++
++The user needs to confirm the order id and the list of items to be returned.
++
++The user needs to provide a payment method to receive the refund.
++
++The refund must either go to the original payment method, or an existing gift card.
++
++After user confirmation, the order status will be changed to 'return requested', and the user will receive an email regarding how to return items.
++
++## Exchange delivered order
++
++An order can only be exchanged if its status is 'delivered', and you should check its status before taking the action. In particular, remember to remind the customer to confirm they have provided all items to be exchanged.
++
++For a delivered order, each item can be exchanged to an available new item of the same product but of different product option. There cannot be any change of product types, e.g. modify shirt to shoe.
++
++The user must provide a payment method to pay or receive refund of the price difference. If the user provides a gift card, it must have enough balance to cover the price difference.
++
++After user confirmation, the order status will be changed to 'exchange requested', and the user will receive an email regarding how to return items. There is no need to place a new order.
++
++</policy>
+--- /dev/null
++++ b/tasks/tau2_retail/run.yaml
+@@ -0,0 +1,19 @@
++task_id: "tau2_retail"
++data_path: "data/tau2_retail.json"
++# model_name: "qwen3-coder-30b-a3b"
++model_name: "gemma-4-26b-a4b"
++# model_name: "gemini-3.1-pro-preview"
++prompt_name: "default"
++
++max_examples: 10
++n_responses: 1
++agent_batch_size: 4
++eval_batch_size: 8
++resume: true
++
++is_agentic: true
++use_docker: true
++server_image: "tau2_airline:latest"
++max_time: 600
++
++rollout_version: baseline
+--- /dev/null
++++ b/tasks/tau2_retail/gepa_optimize.yaml
+@@ -0,0 +1,20 @@
++task_id: "tau2_retail"
++data_path: "data/tau2_retail.json"
++model_name: "qwen3-coder-30b-a3b"
++prompt_name: "default"
++
++reflection_lm: "gemini-3.1-pro-preview"
++max_cost: 20.0
++seed: 2
++
++agent_batch_size: 4
++eval_batch_size: 8
++
++max_examples: 20
++train_ratio: 0.5
++
++use_adaptation_guide: true
++
++use_docker: true
++server_image: "tau2_airline:latest"
++max_time: 600

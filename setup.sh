@@ -68,17 +68,24 @@ sed -e 's#^data_path:.*#data_path: "data/tau2_airline_test.json"#' -e 's#^model_
     -e 's#^max_examples:.*#max_examples: 20#' -e 's#^n_responses:.*#n_responses: 3#' \
     -e 's#^rollout_version:.*#rollout_version: base_test#' -e 's#^max_time:.*#max_time: 900#' \
     tasks/tau2_airline/run.yaml > tasks/tau2_airline/run_test.yaml
+sed -e 's#^data_path:.*#data_path: "data/tau2_retail_test.json"#' -e 's#^model_name:.*#model_name: "local-agent"#' \
+    -e 's#^max_examples:.*#max_examples: 40#' -e 's#^n_responses:.*#n_responses: 3#' \
+    -e 's#^rollout_version:.*#rollout_version: base_test#' -e 's#^max_time:.*#max_time: 900#' \
+    tasks/tau2_retail/run.yaml > tasks/tau2_retail/run_test.yaml
 
-step "data (airline: 30 train then 20 test)"
+step "data (airline: 30 train then 20 test; retail: 74 train then 40 test)"
 mkdir -p data
-.venv/bin/python "$HERE/scripts/10_make_tau2_data.py" "$TAU2_DIR" data/tau2_airline.json airline
-.venv/bin/python - <<'PY'
-import json
-d = json.load(open("data/tau2_airline.json"))
+for dom in airline retail; do
+  .venv/bin/python "$HERE/scripts/10_make_tau2_data.py" "$TAU2_DIR" "data/tau2_$dom.json" "$dom"
+  .venv/bin/python - "$dom" <<'PY'
+import json, sys
+dom = sys.argv[1]
+d = json.load(open(f"data/tau2_{dom}.json"))
 test = [e for e in d if e["split"] == "test"]
-json.dump(test, open("data/tau2_airline_test.json", "w"), indent=1)
-print(f"  {len(d)} examples, test file: {len(test)}")
+json.dump(test, open(f"data/tau2_{dom}_test.json", "w"), indent=1)
+print(f"  {dom}: {len(d)} examples, test file: {len(test)}")
 PY
+done
 
 if [[ "${SKIP_DOCKER:-0}" != 1 ]]; then
   step "docker image tau2_airline:latest"
