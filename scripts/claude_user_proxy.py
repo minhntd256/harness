@@ -4,7 +4,7 @@ Used as the τ² user simulator: tau2 calls litellm with model "openai/claude-us
 Each request is one `claude -p` call with no tools, no session, no settings/MCP, run in an empty temp dir.
 The tau2 system prompt becomes --system-prompt; the (role-flipped) history is rendered as a transcript.
 
-Env: CLAUDE_USER_MODEL (default claude-sonnet-5-5), CLAUDE_USER_EFFORT (low), CLAUDE_USER_CONCURRENCY (8),
+Env: CLAUDE_USER_MODEL (default claude-sonnet-5-5), CLAUDE_USER_BIN (claude), CLAUDE_USER_EFFORT (low), CLAUDE_USER_CONCURRENCY (8),
      CLAUDE_USER_LOG (path of a JSONL call log), CLAUDE_USER_QUOTA_FLAG (file touched on a usage-limit error).
 Usage: python claude_user_proxy.py <host> <port>
 """
@@ -19,6 +19,7 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 MODEL = os.environ.get("CLAUDE_USER_MODEL", "claude-sonnet-5-5")
+CLAUDE_BIN = os.environ.get("CLAUDE_USER_BIN", "claude")  # plumbing test: the real claude while a stub is on PATH
 EFFORT = os.environ.get("CLAUDE_USER_EFFORT", "low")
 SEM = threading.Semaphore(int(os.environ.get("CLAUDE_USER_CONCURRENCY", "8")))
 LOG = os.environ.get("CLAUDE_USER_LOG")
@@ -61,7 +62,7 @@ def call_claude(system: str, prompt: str) -> tuple[str, str]:
         sp = os.path.join(d, "system.txt")
         with open(sp, "w") as f:
             f.write(system)
-        cmd = ["claude", "-p", "--model", MODEL, "--effort", EFFORT, "--tools", "", "--no-session-persistence",
+        cmd = [CLAUDE_BIN, "-p", "--model", MODEL, "--effort", EFFORT, "--tools", "", "--no-session-persistence",
                "--strict-mcp-config", "--setting-sources", "", "--output-format", "json",
                "--system-prompt-file", sp]
         try:
