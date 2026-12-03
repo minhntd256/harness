@@ -117,5 +117,17 @@
   - Data: 74 train, 40 test (`data/tau2_retail.json`, `data/tau2_retail_test.json`). `20_eval_harness.sh` takes `DOMAIN=retail`.
   - setup.sh on a fresh clone applies 001-007 and reproduces the live `src/` and data exactly.
 - **Retail baseline, Claude (Sonnet 5.5) as user simulator, 40 test tasks × 3, max_time 900 (2026-12-03 02:08 → 04:11):
-  PASS 61.7% (74/120)**, repo mean 65.8%. 672 proxy calls, 0 errors. 14 tasks pass 3/3, 5 tasks pass 0/3.
+  PASS 61.7% (74/120)**, repo mean 65.8%. 672 proxy calls, 0 errors. 11 tasks pass 3/3, 5 tasks pass 0/3.
   The overnight chain `33_overnight_retail.sh` (plumbing test → GEPA retail → test eval) starts after it.
+
+### Retail GEPA run, Claude user simulator (`30_optimize.sh retail`, 2026-12-03 04:26 → 16:04, 32 iterations, ~$18.7 notional)
+- Val (15 train tasks × 2 rollouts, repo score): base 0.62, best 0.83 (program 5, found by iteration 21). No usage-limit hits.
+- The best harness (`gepa/cu_v2_seed1/eval/retailbest.py`, 450 lines) changes code, not just the prompt:
+  - a rewritten procedure prompt;
+  - a custom `search_variants` tool for finding replacement items;
+  - pre-tool hooks: write tools are blocked until the user has confirmed, order ids must be well formed, and transfers are gated.
+- **Test (40 tasks × 3, Claude user, max_time 900): base 61.7% (74/120) → optimised 81.7% (98/120).**
+  - Per task: 21 better, 4 worse, 15 same. Sign test two-sided p ≈ 0.001.
+  - Tasks passing 3/3: 11 → 25. Tasks passing 0/3: 5 → 0.
+- Caveats: NL assertions are not scored (see patch 007), and the user simulator is Claude in both arms (same for base
+  and optimised, so the comparison is fair).

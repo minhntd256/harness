@@ -20,6 +20,13 @@ repos are cloned at pinned commits by `setup.sh`.
 | GEPA v2, proposer memory fixed (max_time 900) | **45.0% (27/60)** |
 | GEPA seed1 (max_time 900) | 38.3% (23/60) |
 
+**Retail** (40 held-out test tasks × 3, Claude Sonnet as user simulator, max_time 900):
+
+| harness | PASS |
+|---|---|
+| base | 61.7% (74/120) |
+| GEPA (retail profile, ~$18.7 notional) | **81.7% (98/120)** |
+
 Details are in [notes/LOG.md](notes/LOG.md).
 
 ## Requirements
