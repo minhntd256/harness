@@ -131,3 +131,29 @@
   - Tasks passing 3/3: 11 → 25. Tasks passing 0/3: 5 → 0.
 - Caveats: NL assertions are not scored (see patch 007), and the user simulator is Claude in both arms (same for base
   and optimised, so the comparison is fair).
+
+## Interactive demo (2026-12-03)
+- `scripts/40_demo_web.sh` + `demo_web.py` + `demo_web.html`: a human plays the τ² retail customer in a browser
+  (http://localhost:8080) against the base or optimised (`retailbest.py`) harness. Same pipeline as the test evals
+  (src.collect + src.evaluate, 1 task × 1 rollout, max_time 3600); only the user simulator is replaced by an
+  OpenAI-compatible endpoint on 172.17.0.1:8787 that waits for the human. `.env` is swapped while it runs and restored on exit.
+- Each human turn must arrive within ~270 s (OpenHands MCP tool timeout is 300 s); after that the run ends with ###STOP###.
+- Tool calls are read live from the rollout's `trajectory.json`. Runs land in `rollouts/demo_<stamp>[_retailbest]`.
+- End-to-end check: task 5, optimised harness, scripted customer: 5 turns, ~5 min, scored FAIL (the agent took
+  "only exchange the lamp" as a go-ahead and exchanged it). Plumbing OK; result parsing fixed for python-tagged YAML.
+- Suggested replies: on each human turn the demo asks Claude (same `render` + `call_claude` as `claude_user_proxy.py`,
+  Sonnet, effort low) for the customer's next line and pre-fills the input; the human can send, edit, re-roll (↻) or
+  type their own. One `claude -p` call per turn (~3–5 s).
+- Pre-warming: the page keeps one "warm" run of the selected task + harness; its greeting request is held, so Start is
+  instant. A held greeting is released after WARM_HOLD (150 s, under the 300 s MCP timeout) and a fresh warm run started,
+  only while the page is polling (IDLE_STOP 300 s). The launcher opens the browser (NO_BROWSER=1 to skip).
+- Checks: warm ready in ~34 s; Start → customer turn in 0 s; task 9 optimised with Claude suggestions sent as-is: PASS.
+  Recycling with WARM_HOLD=20: new warm run ready ~30 s after release; no collect processes left after Ctrl+C.
+- Bug (seen with two tabs open, e.g. via ngrok): customer requests were routed to runs by matching the scenario text, which
+  failed when a warm run of another task was waiting too; the active run got ###STOP### and a suggestion from the other
+  task. Fix: each run gets its own TAU2_USER_SIM_LLM_ARGS with api_base .../v1/run/<id> (passed in the collect env), and
+  requests are routed by that id. demo_web.py drops the global TAU2_USER_SIM_LLM_ARGS line from the demo's temporary .env,
+  because src.utils' load_dotenv(override=True) would otherwise override the per-run value. litellm keeps the path
+  (checked: hits /v1/run/7/chat/completions).
+- Auto-end: if the human sends the closing line from a "scenario complete" suggestion, the agent's next message is
+  answered with ###STOP### (as the τ² user simulator does), so the run is scored without pressing End.

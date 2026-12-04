@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>τ² retail · live agent demo</title>
+<style>
+  :root { --navy:#14213D; --ink:#1E293B; --soft:#475569; --muted:#7C8798; --bg:#F6F4EF; --panel:#FDFCF9;
+          --line:#DED9CE; --accent:#C25414; --accent-d:#A8460F; --ok:#1F7A4D; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  .app { display:grid; grid-template-columns: 380px 1fr; height:100vh; }
+  aside { border-right:1px solid var(--line); background:var(--panel); padding:22px; overflow:auto; display:flex; flex-direction:column; gap:18px; }
+  h1 { font-size:18px; margin:0; color:var(--navy); }
+  .sub { color:var(--muted); font-size:13px; margin-top:2px; }
+  label { font-size:12px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); display:block; margin-bottom:6px; }
+  select, textarea { width:100%; font:inherit; color:inherit; border:1px solid var(--line); border-radius:8px; padding:8px 10px; background:#fff; }
+  .seg { display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg button { flex:1; border:0; background:#fff; padding:8px; font:inherit; cursor:pointer; color:var(--soft); }
+  .seg button.on { background:var(--navy); color:#fff; }
+  .btn { border:0; border-radius:8px; padding:10px 14px; font:inherit; font-weight:600; cursor:pointer; background:var(--accent); color:#fff; }
+  .btn:disabled { opacity:.45; cursor:default; }
+  .btn.ghost { background:transparent; color:var(--soft); border:1px solid var(--line); }
+  .card { border:1px solid var(--line); border-radius:10px; padding:12px 14px; background:#fff; }
+  .card h3 { margin:0 0 6px; font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--accent-d); }
+  .card p { margin:4px 0; }
+  .mono { font-family: Consolas, "SFMono-Regular", Menlo, monospace; font-size:12.5px; }
+  .hint { font-size:13px; color:var(--soft); }
+  main { display:flex; flex-direction:column; height:100vh; min-width:0; }
+  .status { padding:14px 24px; border-bottom:1px solid var(--line); display:flex; align-items:center; gap:12px; background:var(--panel); }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); flex:none; }
+  .dot.live { background:var(--accent); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity:.35; } }
+  .status .txt { font-weight:600; }
+  .status .right { margin-left:auto; color:var(--muted); font-size:13px; }
+  .chat { flex:1; overflow:auto; padding:24px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:72%; padding:10px 14px; border-radius:14px; white-space:pre-wrap; word-wrap:break-word; }
+  .msg .who { font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; opacity:.7; margin-bottom:2px; }
+  .agent { align-self:flex-start; background:#fff; border:1px solid var(--line); }
+  .agent.pending { border-color:var(--accent); box-shadow:0 0 0 3px #f2c6a055; }
+  .customer { align-self:flex-end; background:var(--navy); color:#fff; }
+  .tool { align-self:flex-start; max-width:86%; font-family:Consolas, Menlo, monospace; font-size:12.5px; color:var(--soft);
+          border-left:3px solid var(--line); padding:2px 10px; }
+  .tool.call b { color:var(--accent-d); }
+  .tool.err { border-left-color:#C0392B; color:#A93226; }
+  .tool details summary { cursor:pointer; }
+  .empty { margin:auto; color:var(--muted); text-align:center; max-width:420px; }
+  .composer { border-top:1px solid var(--line); background:var(--panel); padding:14px 24px; display:flex; gap:10px; align-items:flex-end; }
+  .composer textarea { resize:none; height:88px; }
+  .composer { align-items:stretch !important; }
+  .composer .send { min-width:96px; }
+  .composer .stack { display:flex; flex-direction:column; gap:6px; min-width:118px; }
+  .composer .stack .btn { flex:1; padding:6px 12px; }
+  .btn.danger { background:#C0392B; color:#fff; }
+  .btn.danger.glow { box-shadow:0 0 0 4px #f5b7b1; animation:pulse 1.2s infinite; }
+  .btn.cancel { background:#fff; color:#C0392B; border:1px solid #E3B5AE; }
+  .composer textarea.sugg { background:#FFF8F1; border-color:var(--accent-soft, #F2C6A0); }
+  .shint { font-size:12px; color:var(--muted); padding:0 24px 10px; background:var(--panel); }
+  .result { margin:6px 0 0; padding:14px 16px; border-radius:10px; font-weight:600; }
+  .result.pass { background:#E3F1EA; color:var(--ok); }
+  .result.fail { background:#F8E3DA; color:var(--accent-d); }
+  .result small { display:block; font-weight:400; color:var(--soft); margin-top:4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div>
+      <h1>τ² retail · live agent demo</h1>
+      <div class="sub">You are the customer. The agent is Qwen3-32B running in the same harness as the test runs.</div>
+    </div>
+    <div>
+      <label for="task">Task</label>
+      <select id="task"></select>
+    </div>
+    <div>
+      <label>Harness</label>
+      <div class="seg" id="harness">
+        <button data-h="base">Base</button>
+        <button data-h="optimised" class="on">Optimised</button>
+      </div>
+    </div>
+    <button class="btn" id="start">Start conversation</button>
+    <div class="card" id="scenario"></div>
+    <div class="card" id="gold"></div>
+    <div class="hint">Play the scenario. Reply within the time shown for each turn. When you are done, press <b>End</b>; the run is then scored against the task's gold end state. <b>Cancel</b> stops without scoring.</div>
+  </aside>
+  <main>
+    <div class="status"><span class="dot" id="dot"></span><span class="txt" id="stxt">Pick a task and press Start.</span><span class="right" id="sright"></span></div>
+    <div class="chat" id="chat"><div class="empty">The agent's messages, its tool calls and your replies will appear here.</div></div>
+    <div class="composer" style="padding-bottom:6px;">
+      <textarea id="input" placeholder="Type your reply as the customer… (Enter to send, Shift+Enter for a new line)" disabled></textarea>
+      <button class="btn send" id="send" disabled>Send</button>
+      <div class="stack">
+        <button class="btn ghost" id="suggest" disabled title="Ask Claude for another suggested customer reply">↻ Suggest</button>
+        <button class="btn danger" id="end" disabled title="End and score the conversation">End</button>
+      </div>
+    </div>
+    <div class="shint" id="shint"></div>
+  </main>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+let running = false, closingShown = false;
+let tasks = [], harness = 'optimised', lastKey = '', filledSeq = -1, userEdited = false, lastWarm = 0;
+const sel = () => ({task_id: $('task').value, harness});
+function warm(force) {
+  if (!force && Date.now() - lastWarm < 20000) return;
+  lastWarm = Date.now(); api('/api/warm', sel()).catch(() => {});
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+async function api(path, body) {
+  const r = await fetch(path, body ? {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)} : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.status);
+  return j;
+}
+
+function showTask() {
+  const t = tasks.find(x => x.id === $('task').value); if (!t) return;
+  $('scenario').innerHTML = `<h3>Your scenario (only you see this)</h3>
+    <p>${esc(t.reason_for_call)}</p>
+    ${t.task_instructions ? `<p>${esc(t.task_instructions)}</p>` : ''}
+    ${t.known_info ? `<p class="hint"><b>You know:</b> ${esc(t.known_info)}</p>` : ''}
+    ${t.unknown_info ? `<p class="hint"><b>You don't know:</b> ${esc(t.unknown_info)}</p>` : ''}`;
+  $('gold').innerHTML = `<h3>Gold actions (grader only)</h3>` +
+    (t.gold_actions.map(a => `<p class="mono">${esc(a)}</p>`).join('') || '<p class="hint">none</p>') +
+    (t.communicate_info.length ? `<p class="hint"><b>Must tell the customer:</b> ${esc(t.communicate_info.join(', '))}</p>` : '');
+}
+
+async function init() {
+  tasks = await api('/api/tasks');
+  $('task').innerHTML = tasks.map(t => `<option value="${t.id}">Task ${t.id} · ${esc(t.reason_for_call.slice(0, 70))}…</option>`).join('');
+  $('task').onchange = () => { showTask(); warm(true); }; showTask(); warm(true);
+  document.querySelectorAll('#harness button').forEach(b => b.onclick = () => {
+    harness = b.dataset.h; document.querySelectorAll('#harness button').forEach(x => x.classList.toggle('on', x === b));
+    warm(true);
+  });
+  $('start').onclick = async () => {
+    if (running) {
+      if (!confirm('Cancel this conversation? It will not be scored.')) return;
+      try { await api('/api/cancel', {}); lastKey = ''; poll(); } catch (e) { alert(e.message); }
+      return;
+    }
+    try { filledSeq = -1; userEdited = false; $('input').value = ''; await api('/api/start', sel()); lastKey = ''; poll(); } catch (e) { alert(e.message); }
+  };
+  $('send').onclick = send;
+  $('suggest').onclick = async () => { closingShown = false; userEdited = false; filledSeq = -1; $('input').value = ''; await api('/api/suggest', {}); poll(); };
+  $('input').addEventListener('input', () => { userEdited = true; $('input').classList.remove('sugg'); });
+  $('end').onclick = () => reply('###STOP###');
+  $('input').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  setInterval(poll, 1000); poll();
+}
+
+function send() { const v = $('input').value.trim(); if (v) reply(v, closingShown); }
+async function reply(text, closing) {
+  try { await api('/api/reply', {text, closing: !!closing}); closingShown = false; $('input').value = ''; userEdited = false; $('input').classList.remove('sugg'); poll(); } catch (e) { alert(e.message); }
+}
+
+function render(tr) {
+  if (!tr.length) return '<div class="empty">Starting the agent… (about 40 s; next time it is prepared in advance)</div>';
+  return tr.map(m => {
+    if (m.type === 'agent') return `<div class="msg agent${m.pending ? ' pending' : ''}"><div class="who">Agent</div>${esc(m.text)}</div>`;
+    if (m.type === 'customer') {
+      const t = (m.text || '').includes('###STOP###') ? '(ends the conversation)' : m.text;
+      return `<div class="msg customer"><div class="who">You</div>${esc(t)}</div>`;
+    }
+    if (m.type === 'call') return `<div class="tool call">→ <b>${esc(m.name)}</b>(${esc(JSON.stringify(m.args))})</div>`;
+    if (m.type === 'result') return `<div class="tool${m.error ? ' err' : ''}"><details><summary>${m.error ? '✗ ' : '← '}${esc(m.text.slice(0, 110))}${m.text.length > 110 ? '…' : ''}</summary>${esc(m.text)}</details></div>`;
+    return '';
+  }).join('');
+}
+
+const LABEL = { idle:'Pick a task and press Start.', starting:'Starting the agent…', agent:'Agent is working…',
+                human:'Your turn: reply as the customer.', scoring:'Conversation over. Scoring against the gold end state…',
+                done:'Done.', error:'Error.', cancelled:'Cancelled (not scored). Pick a task and press Start.' };
+
+async function poll() {
+  let s; try { s = await api('/api/state'); } catch { return; }
+  const live = ['starting', 'agent', 'scoring'].includes(s.phase);
+  $('dot').className = 'dot' + (live || s.phase === 'human' ? ' live' : '');
+  $('stxt').textContent = LABEL[s.phase] || s.phase;
+  $('sright').textContent = s.phase === 'human' ? `${Math.floor(s.seconds_left / 60)}:${String(s.seconds_left % 60).padStart(2, '0')} left`
+                          : (s.task_id ? `Task ${s.task_id} · ${s.harness} harness · ${s.elapsed}s` : '');
+  const busy = ['starting', 'agent', 'human', 'scoring'].includes(s.phase);
+  running = ['starting', 'human', 'agent'].includes(s.phase);
+  if (busy && s.task_id && ($('task').value !== s.task_id || harness !== s.harness)) {
+    // show the scenario of the conversation that is actually running, not the dropdown's last selection
+    $('task').value = s.task_id; harness = s.harness;
+    document.querySelectorAll('#harness button').forEach(x => x.classList.toggle('on', x.dataset.h === s.harness));
+    showTask();
+  }
+  $('start').disabled = s.phase === 'scoring'; $('task').disabled = busy;
+  $('start').classList.toggle('cancel', running);
+  document.querySelectorAll('#harness button').forEach(b => b.disabled = busy);
+  const w = s.warm, mine = w && w.task_id === $('task').value && w.harness === harness;
+  if (running) $('start').textContent = '✕ Cancel conversation';
+  else if (busy) $('start').textContent = 'Scoring…';
+  else if (mine && w.ready) $('start').textContent = 'Start conversation · agent ready ✓';
+  else if (mine) $('start').textContent = `Start conversation · preparing agent… ${w.elapsed}s`;
+  else { $('start').textContent = 'Start conversation'; warm(false); }
+  $('input').disabled = $('send').disabled = $('end').disabled = $('suggest').disabled = s.phase !== 'human';
+  const sh = $('shint');
+  if (s.phase !== 'human') { sh.textContent = ''; }
+  else if (s.suggest_state === 'working') { sh.textContent = 'Claude is writing a suggested reply… (you can type your own instead)'; }
+  else if (s.suggest_state === 'error') { sh.textContent = 'Suggestion unavailable: ' + (s.suggestion || '') + ' · type your own reply'; }
+  else if (s.suggest_state === 'ready') {
+    const raw = s.suggestion || '', isStop = raw.includes('###STOP###');
+    const closing = raw.replace(/#+\s*STOP\s*#+/g, '').trim() || "That's all I needed. Thank you!";
+    closingShown = isStop;
+    sh.textContent = isStop ? 'Scenario complete: send this closing line. The conversation then ends and is scored automatically.'
+                            : 'Suggested by Claude from your scenario. Edit it, send it, or type your own. ↻ for another.';
+    $('end').classList.toggle('glow', isStop);
+    if (filledSeq !== s.suggest_seq && !userEdited) {
+      $('input').value = isStop ? closing : raw; $('input').classList.add('sugg'); filledSeq = s.suggest_seq;
+    }
+  }
+  if (s.phase !== 'human' || s.suggest_state !== 'ready') $('end').classList.remove('glow');
+  let html = s.phase === 'cancelled' && !s.transcript.length ? '<div class="empty">Cancelled.</div>' : s.phase === 'idle' ? '<div class="empty">The agent\'s messages, its tool calls and your replies will appear here.</div>' : render(s.transcript);
+  if (s.phase === 'done' && s.result) {
+    const pass = Number(s.result.score) === 1;
+    html += `<div class="result ${pass ? 'pass' : 'fail'}">${pass ? 'PASS' : 'FAIL'} · score ${esc(s.result.score)}<small>${esc(s.result.feedback)}</small></div>`;
+  }
+  if (s.phase === 'error') html += `<div class="result fail">Error<small>${esc(s.error)}</small></div>`;
+  const key = s.phase + '|' + html.length;
+  if (key !== lastKey) {
+    lastKey = key; const c = $('chat'); const atBottom = c.scrollHeight - c.scrollTop - c.clientHeight < 80;
+    c.innerHTML = html; if (atBottom || s.phase === 'human') c.scrollTop = c.scrollHeight;
+    if (s.phase === 'human') $('input').focus();
+  }
+}
+init();
+</script>
+</body>
+</html>
