@@ -10,7 +10,7 @@ UI_PORT="${UI_PORT:-8080}"; SIM_PORT="${SIM_PORT:-8787}"; SIM_HOST=172.17.0.1
 cd "$REPO_DIR" || exit 1
 curl -sf -m 10 "$(grep ^VLLM_BASE_URL .env | cut -d= -f2-)/models" >/dev/null || { echo "vLLM not reachable: start it first"; exit 1; }
 grep -q "^TAU2_USER_SIM_MODEL=openai/local-agent" .env || { echo ".env user simulator is not local-agent (left over from a crash? restore .env.vllm-user)"; exit 1; }
-[[ -f results/tau2_retail/local-agent_default/gepa/cu_v2_seed1/eval/retailbest.py ]] || { echo "optimised harness retailbest.py missing"; exit 1; }
+[[ -f results/tau2_retail/local-agent_default/gepa/cu_v2_seed1/eval/retailbest.py ]] || { echo "optimised harness retailbest.py missing (setup.sh copies it from harnesses/)"; exit 1; }
 if curl -s -m 2 "http://$SIM_HOST:$SIM_PORT/v1/models" >/dev/null; then echo "port $SIM_PORT busy (an eval with the Claude user running?)"; exit 1; fi
 
 cp .env .env.vllm-user

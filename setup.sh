@@ -87,6 +87,14 @@ print(f"  {dom}: {len(d)} examples, test file: {len(test)}")
 PY
 done
 
+step "best harnesses from this repo (harnesses/) into results/, where the scripts expect them"
+G=local-agent_default/gepa
+for pair in "retailbest.py:results/tau2_retail/$G/cu_v2_seed1/eval" "v2best.py:results/tau2_airline/$G/v2_seed1/eval"; do
+  f="${pair%%:*}"; dst="${pair#*:}"
+  mkdir -p "$dst"
+  if [[ -f "$dst/$f" ]]; then echo "  $dst/$f exists, kept"; else cp "$HERE/harnesses/$f" "$dst/$f" && echo "  $dst/$f"; fi
+done
+
 if [[ "${SKIP_DOCKER:-0}" != 1 ]]; then
   step "docker image tau2_airline:latest"
   docker compose build -q tau2_airline

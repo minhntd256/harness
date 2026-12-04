@@ -2,14 +2,15 @@
 
 Does **automated harness adaptation** (arXiv 2607.08938, *Better Harnesses, Smaller Models*;
 [code](https://github.com/malusamayo/slm-harness-adaptation)) make a ~30B local model accurate on SOP-driven
-customer service? It is tested here on τ²-bench airline.
+customer service? It is tested here on τ²-bench airline and retail.
 
-- **Executor and user simulator:** a local vLLM server, currently Qwen3-32B-AWQ.
+- **Executor:** a local vLLM server, currently Qwen3-32B-AWQ.
+- **User simulator:** the same vLLM model (airline), or Claude Sonnet through `claude -p` (retail).
 - **Optimiser (proposer):** Claude Code (`claude -p`, Opus), which rewrites the agent's harness code. That code covers the prompt, tool guards, hooks and context handling.
 - **Search:** GEPA.
 
-This repo holds only the glue: a setup script, patches to the upstream code, run scripts and a log. The upstream
-repos are cloned at pinned commits by `setup.sh`.
+This repo holds only the glue: a setup script, patches to the upstream code, run scripts, the best harnesses found
+and a log. The upstream repos are cloned at pinned commits by `setup.sh`.
 
 ## Results (airline, 20 held-out test tasks × 3 rollouts)
 | harness | PASS (τ² standard) |
@@ -36,7 +37,9 @@ Details are in [notes/LOG.md](notes/LOG.md).
 - `uv`, which setup installs if it is missing.
 - An OpenAI-compatible vLLM endpoint serving the model with `--served-model-name local-agent`. About 64k context is
   recommended.
-- For optimisation only: the [Claude Code](https://docs.claude.com/claude-code) CLI, logged in.
+- A GPU for vLLM. Qwen3-32B-AWQ with 64k context fits on one A100 40GB.
+- The [Claude Code](https://docs.claude.com/claude-code) CLI, logged in, for optimisation, the Claude user
+  simulator and the demo's suggested replies. Plain evals with the vLLM user simulator don't need it.
 
 ## Setup
 ```bash
@@ -48,8 +51,9 @@ bash setup.sh                      # idempotent; SKIP_DOCKER=1 to skip the image
 2. Applies `patches/001-007`.
 3. Runs `uv sync`.
 4. Writes `.env` and `configs/models.yaml`.
-5. Builds the data: 30 train tasks, then 20 test tasks.
-6. Builds the `tau2_airline` Docker image.
+5. Builds the data: airline 30 train and 20 test tasks, retail 74 train and 40 test tasks.
+6. Copies the best harnesses from `harnesses/` into `results/`, where the scripts below expect them.
+7. Builds the `tau2_airline` Docker image, which retail uses too.
 
 ## Run
 ```bash
@@ -57,10 +61,31 @@ bash scripts/20_eval_harness.sh base_test                 # baseline on the test
 bash scripts/90_plumbing_test.sh                          # optional: test the optimisation loop with a fake claude
 bash scripts/30_optimize.sh full                          # optimise on train tasks (hours; uses Claude usage)
 bash scripts/20_eval_harness.sh opt_test \
-  results/tau2_airline/local-agent_default/gepa/seed1/shared/config/best_config.py   # evaluate the best harness
+  results/tau2_airline/local-agent_default/gepa/v2_seed1/eval/v2best.py   # evaluate the best harness (from harnesses/)
 ```
 Each run prints the PASS rate, where a rollout passes only if both the DB check and the communication check pass.
 Logs go to `logs/`.
+
+**Retail, with Claude as the user simulator** (harness paths are relative to the upstream clone, which the scripts
+`cd` into):
+```bash
+G=results/tau2_retail/local-agent_default/gepa
+DOMAIN=retail bash scripts/22_eval_claude_user.sh cu_base                            # base, 40 test tasks x 3
+DOMAIN=retail bash scripts/22_eval_claude_user.sh "cu_t900:$G/cu_v2_seed1/eval/retailbest.py"   # best harness
+bash scripts/91_plumbing_retail.sh      # optional: test the retail optimisation loop with a fake claude
+bash scripts/33_overnight_retail.sh     # plumbing test, optimise retail, evaluate the new best (hours; Claude usage)
+```
+**Interactive demo:** you play the retail customer in a browser, against the base or the optimised harness, with
+the same pipeline and scoring as the evals. Claude suggests a reply that follows the task's scenario at each turn.
+```bash
+bash scripts/40_demo_web.sh             # then open http://localhost:8080; Ctrl+C once to stop
+```
+While it runs, `.env`'s user simulator points at the demo, and the original `.env` is restored on exit.
+
+## Best harnesses
+`harnesses/retailbest.py` (retail, 81.7%) and `harnesses/v2best.py` (airline, 45.0%) are the GEPA winners used
+in the results above. Each is a Python file that builds the agent: the prompt plus new tools and pre-tool hooks
+(for example, write tools are blocked until the customer has confirmed).
 
 ## Patches to upstream
 | # | change |
@@ -77,7 +102,9 @@ Logs go to `logs/`.
 ```
 setup.sh, config.env.example   one-shot setup
 patches/                       changes to upstream, applied by setup.sh
-scripts/                       env.sh (paths), 10 data, 20 eval, 21 summary, 30 optimise, 90 plumbing test, stub/claude
+harnesses/                     best harnesses found (retail, airline)
+scripts/                       env.sh (paths), 10 data, 20 eval, 21 summary, 22 eval with Claude user,
+                               30 optimise, 33 overnight retail, 40 demo, 90/91 plumbing tests, stub/claude
 notes/LOG.md                   setup decisions, patches and results
 ```
 
