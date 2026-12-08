@@ -35,11 +35,38 @@ Details are in [notes/LOG.md](notes/LOG.md).
 - git, curl, patch, python3.
 - Docker. On Ubuntu or WSL, `scripts/01_install_docker.sh` installs it.
 - `uv`, which setup installs if it is missing.
-- An OpenAI-compatible vLLM endpoint serving the model with `--served-model-name local-agent`. About 64k context is
-  recommended.
+- An OpenAI-compatible vLLM endpoint serving the model as `local-agent`, with tool calling on (see
+  [Serving the model](#serving-the-model)).
 - A GPU for vLLM. Qwen3-32B-AWQ with 64k context fits on one A100 40GB.
 - The [Claude Code](https://docs.claude.com/claude-code) CLI, logged in, for optimisation, the Claude user
   simulator and the demo's suggested replies. Plain evals with the vLLM user simulator don't need it.
+
+## Serving the model
+This is the command used for every result here, on one A100 40GB:
+```bash
+vllm serve Qwen/Qwen3-32B-AWQ \
+  --served-model-name local-agent gpt-local-judge \
+  --host 0.0.0.0 --port 8000 \
+  --max-model-len 65536 \
+  --hf-overrides '{"rope_scaling":{"rope_type":"yarn","factor":2.0,"original_max_position_embeddings":32768}}' \
+  --gpu-memory-utilization 0.92 \
+  --enable-auto-tool-choice --tool-call-parser hermes \
+  --reasoning-parser qwen3 --enable-prefix-caching
+```
+- `local-agent` is the name the configs use. `gpt-local-judge` is only an alias, and nothing here needs it.
+- `--enable-auto-tool-choice --tool-call-parser hermes` is required: without it the agent cannot call tools.
+- YaRN with factor 2 stretches Qwen3's native 32k context to 64k, which long conversations need.
+- Set `VLLM_BASE_URL` in `config.env` to `http://<host>:8000/v1`. If the GPU node is not reachable directly, use an
+  SSH tunnel, for example `ssh -L 8000:<gpu-node>:8000 <login-node>`, and then `http://localhost:8000/v1`.
+
+To check that tool calling works:
+```bash
+curl -s "$VLLM_BASE_URL/chat/completions" -H 'Content-Type: application/json' -d '{"model":"local-agent",
+  "messages":[{"role":"user","content":"Look up order #W123"}],
+  "tools":[{"type":"function","function":{"name":"get_order_details",
+    "parameters":{"type":"object","properties":{"order_id":{"type":"string"}}}}}]}' | grep -o '"tool_calls"'
+```
+It should print `"tool_calls"`.
 
 ## Setup
 ```bash
