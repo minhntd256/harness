@@ -157,3 +157,23 @@
   (checked: hits /v1/run/7/chat/completions).
 - Auto-end: if the human sends the closing line from a "scenario complete" suggestion, the agent's next message is
   answered with ###STOP### (as the τ² user simulator does), so the run is scored without pressing End.
+
+## Full retail set, SLM only (2026-12-07 14:01 → 12-08 02:22)
+- All 114 retail tasks (74 train + 40 test) × 3, Claude Sonnet 5.5 as user simulator, max_time 900.
+  `SPLIT=all DOMAIN=retail bash scripts/22_eval_claude_user.sh cu_all_base "cu_all_t900:<retailbest.py>"`.
+  New: `SPLIT=all` in 20_eval_harness.sh (config `run_all.yaml`, written by setup.sh); 21_summarize.py takes the
+  data file and prints PASS and pass^k per split.
+
+| split | base PASS | optimised PASS | base pass^3 | optimised pass^3 |
+|---|---|---|---|---|
+| test (40, held out) | 50.0% | **84.2%** | 25.0% (10/40) | **62.5% (25/40)** |
+| train (74, seen in optimisation) | 55.9% | **73.9%** | 28.4% (21/74) | **56.8% (42/74)** |
+| all (114) | 53.8% | **77.5%** | 27.2% (31/114) | **58.8% (67/114)** |
+
+- Per task, all 114: 64 better, 13 worse, 37 same; sign test p ≈ 3e-9 (test: 28/3/9, p ≈ 5e-6; train: 36/10/28,
+  p ≈ 2e-4). Tasks passing 0/3: 23 → 6.
+- The optimised harness does better on test than on train, so the train numbers show no sign of overfitting gain.
+- Run-to-run variance on the 40 test tasks (this run vs the 12-03 run): base 74/120 → 60/120 (25 tasks changed),
+  optimised 98/120 → 101/120 (15 changed). The base is much less stable; compare arms within one run.
+- Infrastructure: 4189 user-simulator calls, 3 errors (529 Overloaded at 16:22, recovered by retry; no rollout
+  affected), no usage-limit hits. Two base rollouts ended "Remote conversation got stuck" (agent loops: real fails).

@@ -72,6 +72,11 @@ sed -e 's#^data_path:.*#data_path: "data/tau2_retail_test.json"#' -e 's#^model_n
     -e 's#^max_examples:.*#max_examples: 40#' -e 's#^n_responses:.*#n_responses: 3#' \
     -e 's#^rollout_version:.*#rollout_version: base_test#' -e 's#^max_time:.*#max_time: 900#' \
     tasks/tau2_retail/run.yaml > tasks/tau2_retail/run_test.yaml
+for pair in airline:50 retail:114; do   # every task, train + test (SPLIT=all in 20_eval_harness.sh)
+  dom="${pair%%:*}"
+  sed -e "s#^data_path:.*#data_path: \"data/tau2_$dom.json\"#" -e "s#^max_examples:.*#max_examples: ${pair#*:}#" \
+      -e 's#^rollout_version:.*#rollout_version: base_all#' "tasks/tau2_$dom/run_test.yaml" > "tasks/tau2_$dom/run_all.yaml"
+done
 
 step "data (airline: 30 train then 20 test; retail: 74 train then 40 test)"
 mkdir -p data
