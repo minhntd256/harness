@@ -11,6 +11,7 @@ service? τ²-bench retail and airline stand in for a real domain.
 Conclusion, numbers and how to rerun: [archive-slm/CLOSED.md](archive-slm/CLOSED.md). Setup and commands:
 [archive-slm/README.md](archive-slm/README.md). Run them from inside `archive-slm/`.
 
-## Next
-Meta-Harness (arXiv 2603.28052): a coding-agent proposer reads every earlier harness's code, scores and traces from a
-filesystem. It will be compared with GEPA on the same 40 retail test tasks, with the same executor and user simulator.
+## In progress
+[metaharness/](metaharness/README.md) implements Meta-Harness (arXiv 2603.28052). A coding-agent proposer reads every
+earlier harness's code, scores and traces from a filesystem. It is compared with GEPA on the same 40 retail test tasks,
+with the same executor and user simulator.

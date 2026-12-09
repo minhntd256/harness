@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Fake `claude` proposer for metaharness/plumbing_test.sh: copies the base harness into a new candidate and
+# writes pending_eval.json in the run dir (its cwd), then prints a claude -p style JSON result.
+cat > /dev/null
+n="stub_$(date +%s%N | tail -c 7)"
+{ cat candidates/base.py; echo "# stub candidate $n"; } > "candidates/$n.py"
+printf '{"candidates": [{"name": "%s", "parent": "base", "hypothesis": "stub", "changes": "comment only"}]}\n' "$n" > pending_eval.json
+echo "stub claude args: $*" >> stub_claude_calls.log
+echo '{"type":"result","subtype":"success","is_error":false,"result":"CANDIDATE: '"$n"'","session_id":"stub","total_cost_usd":1.0}'

@@ -14,7 +14,8 @@ noisy. Report the τ² PASS rate (score == 1), not the repo's partial-credit mea
 ## Status
 - **SLM adaptation (GEPA) is closed (2026-12-09)** and archived in `archive-slm/`. It worked: retail test PASS went
   from 50.0% to 84.2%. See `archive-slm/CLOSED.md`. Its scripts still run from that folder.
-- **Next: Meta-Harness** (arXiv 2603.28052), built here and compared with GEPA on the same 40 retail test tasks.
+- **Now: Meta-Harness** (arXiv 2603.28052) in `metaharness/` (README there), compared with GEPA on the same 40 retail test
+  tasks. `metaharness/plumbing_test.sh` checks the loop with a stub proposer; the user runs `metaharness/run.sh`.
 
 ## Layout
 - `archive-slm/setup.sh` + `archive-slm/config.env` (from `config.env.example`) set everything up: they clone the
