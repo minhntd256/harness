@@ -1,9 +1,9 @@
 config.env
 .env
 logs/
-scripts/tmp/
+**/scripts/tmp/
 archive-harness2/
 __pycache__/
 *.pyc
 CLAUDE.local.md
-scripts/*.next
+**/scripts/*.next
