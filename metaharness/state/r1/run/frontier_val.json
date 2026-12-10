@@ -1,0 +1,128 @@
+{
+ "best": {
+  "name": "transfer_guard_on_order_view",
+  "pass": 85.0
+ },
+ "per_task_best": {
+  "0": {
+   "best": "order_id_hash_guard",
+   "pass": 1.0
+  },
+  "1": {
+   "best": "one_tool_call_per_turn",
+   "pass": 1.0
+  },
+  "2": {
+   "best": "forced_tool_call_finish_guard",
+   "pass": 1.0
+  },
+  "3": {
+   "best": "forced_tool_call_finish_guard",
+   "pass": 1.0
+  },
+  "4": {
+   "best": "base",
+   "pass": 1.0
+  },
+  "6": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "7": {
+   "best": "product_variant_table",
+   "pass": 1.0
+  },
+  "8": {
+   "best": "product_variant_table",
+   "pass": 1.0
+  },
+  "10": {
+   "best": "base",
+   "pass": 1.0
+  },
+  "11": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "13": {
+   "best": "order_id_hash_guard",
+   "pass": 1.0
+  },
+  "14": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "15": {
+   "best": "base",
+   "pass": 1.0
+  },
+  "16": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "19": {
+   "best": "lookup_id_grounding",
+   "pass": 1.0
+  },
+  "20": {
+   "best": "transfer_guard_on_order_view",
+   "pass": 1.0
+  },
+  "21": {
+   "best": "stop_guard_open_conv",
+   "pass": 0.5
+  },
+  "22": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "23": {
+   "best": "order_id_hash_guard",
+   "pass": 1.0
+  },
+  "24": {
+   "best": "base",
+   "pass": 1.0
+  },
+  "25": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "28": {
+   "best": "base",
+   "pass": 1.0
+  },
+  "29": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "30": {
+   "best": "base",
+   "pass": 1.0
+  },
+  "31": {
+   "best": "transfer_only_on_request",
+   "pass": 0.5
+  },
+  "34": {
+   "best": "base",
+   "pass": 1.0
+  },
+  "35": {
+   "best": "stop_guard_open_conv",
+   "pass": 1.0
+  },
+  "37": {
+   "best": "product_variant_table",
+   "pass": 1.0
+  },
+  "41": {
+   "best": "order_id_hash_guard",
+   "pass": 1.0
+  },
+  "43": {
+   "best": "forced_tool_call_finish_guard",
+   "pass": 1.0
+  }
+ }
+}

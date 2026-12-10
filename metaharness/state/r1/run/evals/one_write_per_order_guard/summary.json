@@ -1,0 +1,578 @@
+{
+ "name": "one_write_per_order_guard",
+ "pass": 68.3,
+ "passed": 41,
+ "rollouts": 60,
+ "tasks": [
+  {
+   "example": 0,
+   "tau2_task_id": "0",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example0_rollout0_logs/trace_49b17b15-f951-4697-898f-b791821a6614.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example0_rollout1_logs/trace_f7884e0d-4d7d-4a65-b86e-14aa68b7a37a.md"
+    }
+   ]
+  },
+  {
+   "example": 1,
+   "tau2_task_id": "1",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example1_rollout0_logs/trace_47d18728-3397-4d0e-8a25-0c59a02e05e2.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example1_rollout1_logs/trace_97a6dd50-567d-47fc-ae5b-f436fa5cda6e.md"
+    }
+   ]
+  },
+  {
+   "example": 2,
+   "tau2_task_id": "2",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example2_rollout0_logs/trace_5c504426-f701-40b8-9664-4b0656d991d0.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example2_rollout1_logs/trace_ee3da793-ba5e-4dbe-b199-11129c5dc93c.md"
+    }
+   ]
+  },
+  {
+   "example": 3,
+   "tau2_task_id": "3",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example3_rollout0_logs/trace_699734ac-69ff-4322-b808-b7de3320518e.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example3_rollout1_logs/trace_1d3b2425-dcc2-41df-918e-7ae1835b9c20.md"
+    }
+   ]
+  },
+  {
+   "example": 4,
+   "tau2_task_id": "4",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example4_rollout0_logs/trace_90a2ca8d-2390-4a75-9aff-9feffe9090ea.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example4_rollout1_logs/trace_089dc17f-8002-4027-9109-8e49170a7c21.md"
+    }
+   ]
+  },
+  {
+   "example": 5,
+   "tau2_task_id": "6",
+   "passed": 0,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example5_rollout0_logs/trace_26f90b0d-b7ce-4043-b33c-5accee02bb24.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example5_rollout1_logs/trace_bf95155c-cd95-40c6-ad1b-9b301ede5333.md"
+    }
+   ]
+  },
+  {
+   "example": 6,
+   "tau2_task_id": "7",
+   "passed": 0,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example6_rollout0_logs/trace_39d9666f-b374-466f-ae4c-855f5b996f56.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example6_rollout1_logs/trace_344c55d8-f228-4fca-a699-7aaeb1563193.md"
+    }
+   ]
+  },
+  {
+   "example": 7,
+   "tau2_task_id": "8",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example7_rollout0_logs/trace_81cb38e3-3bf4-4520-9a52-c38b22e77020.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example7_rollout1_logs/trace_0916a641-c20a-4418-b34a-2d12bfac0102.md"
+    }
+   ]
+  },
+  {
+   "example": 8,
+   "tau2_task_id": "10",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example8_rollout0_logs/trace_867898fd-4714-4d40-b8f2-429412d0720f.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example8_rollout1_logs/trace_2afcd9fd-b094-4e1b-aa56-8b2bb76c7910.md"
+    }
+   ]
+  },
+  {
+   "example": 9,
+   "tau2_task_id": "11",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example9_rollout0_logs/trace_85045d64-4862-4f64-b685-801711b7c712.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example9_rollout1_logs/trace_a3f75504-10b6-4f13-b944-246b66ba03cb.md"
+    }
+   ]
+  },
+  {
+   "example": 10,
+   "tau2_task_id": "13",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example10_rollout0_logs/trace_fbcd4c21-462c-4d58-8a98-1212d01b873a.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example10_rollout1_logs/trace_acdf5cd3-2a1f-4dae-9d24-978c6e9f08d7.md"
+    }
+   ]
+  },
+  {
+   "example": 11,
+   "tau2_task_id": "14",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example11_rollout0_logs/trace_48d65ae4-025e-46d2-a76f-e9e667e7f9cd.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example11_rollout1_logs/trace_1a5428e1-82b7-47e7-afbf-9e6940bd7d1a.md"
+    }
+   ]
+  },
+  {
+   "example": 12,
+   "tau2_task_id": "15",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example12_rollout0_logs/trace_64a89114-7a6a-4880-b7fc-a3882f3f4982.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example12_rollout1_logs/trace_e3727d5a-5034-481f-b5ed-0195df304258.md"
+    }
+   ]
+  },
+  {
+   "example": 13,
+   "tau2_task_id": "16",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example13_rollout0_logs/trace_d564d281-bc37-46ec-8582-24c29d7f10fa.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example13_rollout1_logs/trace_b0202b96-3c98-49c5-b020-ac5111aaab68.md"
+    }
+   ]
+  },
+  {
+   "example": 14,
+   "tau2_task_id": "19",
+   "passed": 0,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.5,
+     "feedback": "Validation failed: missing communicated info: 41.64",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example14_rollout0_logs/trace_d9353689-b98d-4c20-b4d4-b7f2cf472e6e.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.5,
+     "feedback": "Validation failed: missing communicated info: 41.64",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example14_rollout1_logs/trace_be85c91f-2b90-433f-af5b-f2aef9655322.md"
+    }
+   ]
+  },
+  {
+   "example": 15,
+   "tau2_task_id": "20",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example15_rollout0_logs/trace_4fc74c04-b542-451b-8678-ade4817da03d.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example15_rollout1_logs/trace_210fb967-e638-4ed7-8dee-7fed22ffbc60.md"
+    }
+   ]
+  },
+  {
+   "example": 16,
+   "tau2_task_id": "21",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example16_rollout0_logs/trace_5d62d0a0-eca1-4530-b0c1-0b5179b514c3.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state | missing communicated info: 44.08",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example16_rollout1_logs/trace_28efbea8-1040-4a2e-9c3a-5f76fa369a8c.md"
+    }
+   ]
+  },
+  {
+   "example": 17,
+   "tau2_task_id": "22",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example17_rollout0_logs/trace_931e9639-f446-45e5-b3dc-f814dca88053.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example17_rollout1_logs/trace_e053d90a-db9a-4f91-9ccb-826b80b2a098.md"
+    }
+   ]
+  },
+  {
+   "example": 18,
+   "tau2_task_id": "23",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example18_rollout0_logs/trace_913c91ef-9396-4d34-b162-54a29556514e.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example18_rollout1_logs/trace_38b2f4e8-5036-4318-8cb3-c0412a8c3211.md"
+    }
+   ]
+  },
+  {
+   "example": 19,
+   "tau2_task_id": "24",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example19_rollout0_logs/trace_47497ca5-3efd-486f-b713-1c8286e199c1.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example19_rollout1_logs/trace_26b4fe11-d956-46d9-bec8-ae7a34ea5aab.md"
+    }
+   ]
+  },
+  {
+   "example": 20,
+   "tau2_task_id": "25",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example20_rollout0_logs/trace_e6e76e4e-fb8a-4f70-8d58-92ddda31ce62.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example20_rollout1_logs/trace_6bab2783-bbe2-4f68-883f-7e6cc0a77dbe.md"
+    }
+   ]
+  },
+  {
+   "example": 21,
+   "tau2_task_id": "28",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example21_rollout0_logs/trace_6f4a23e6-415e-4ae0-9fe7-05326c193b3d.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example21_rollout1_logs/trace_01188e3d-666d-410e-b6eb-91323c83b711.md"
+    }
+   ]
+  },
+  {
+   "example": 22,
+   "tau2_task_id": "29",
+   "passed": 0,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.5,
+     "feedback": "Validation failed: missing communicated info: 180.1, 189.57",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example22_rollout0_logs/trace_9d9b4b72-b2b2-4f41-b997-14cbce4d6552.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state | missing communicated info: 208.6",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example22_rollout1_logs/trace_26d021bf-bc7b-47c5-ae4b-432e3157aebd.md"
+    }
+   ]
+  },
+  {
+   "example": 23,
+   "tau2_task_id": "30",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example23_rollout0_logs/trace_4b0270c4-f39c-4fe1-8ca1-d4312091070d.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example23_rollout1_logs/trace_b500747b-caed-46d6-8f2c-c0cbe02d15fb.md"
+    }
+   ]
+  },
+  {
+   "example": 24,
+   "tau2_task_id": "31",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.5,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example24_rollout0_logs/trace_f4ee0aa1-fb71-4c29-a8f1-01161d35c007.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example24_rollout1_logs/trace_79d9f159-1dea-44cc-afe9-6a700655c54d.md"
+    }
+   ]
+  },
+  {
+   "example": 25,
+   "tau2_task_id": "34",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example25_rollout0_logs/trace_937b8012-abf4-4a34-9a48-c9a0fd5a388e.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example25_rollout1_logs/trace_dfb93354-2046-4c78-bef2-988e025795d3.md"
+    }
+   ]
+  },
+  {
+   "example": 26,
+   "tau2_task_id": "35",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example26_rollout0_logs/trace_794f4bad-7978-417d-abb0-03281da7534e.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example26_rollout1_logs/trace_2ff2219e-5309-4b99-9ff4-aea9a3725258.md"
+    }
+   ]
+  },
+  {
+   "example": 27,
+   "tau2_task_id": "37",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example27_rollout0_logs/trace_6598b1a0-9521-4d85-b164-d309b47e7bfc.md"
+    },
+    {
+     "rollout": 1,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state | missing communicated info: 481.50, camera",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example27_rollout1_logs/trace_13339f5d-e7ac-45fa-96ff-05dae36f95a7.md"
+    }
+   ]
+  },
+  {
+   "example": 28,
+   "tau2_task_id": "41",
+   "passed": 1,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 0.0,
+     "feedback": "Validation failed: database state does not match the benchmark end state",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example28_rollout0_logs/trace_26ffc162-fe1d-498f-8e70-cf12018f7475.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example28_rollout1_logs/trace_4b0bfa1b-0b50-44a8-b141-d012bd5e0e61.md"
+    }
+   ]
+  },
+  {
+   "example": 29,
+   "tau2_task_id": "43",
+   "passed": 2,
+   "rollouts": [
+    {
+     "rollout": 0,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example29_rollout0_logs/trace_733396ea-6173-4f22-9494-504a26d05692.md"
+    },
+    {
+     "rollout": 1,
+     "score": 1.0,
+     "feedback": "Correct: trajectory matches tau2 retail DB and communication checks.",
+     "trace_md": "@REPO@/results/tau2_retail/local-agent_default/rollouts/mh_r1_one_write_per_order_guard/example29_rollout1_logs/trace_c1b77ad3-e774-4f36-89be-781933d470b5.md"
+    }
+   ]
+  }
+ ]
+}

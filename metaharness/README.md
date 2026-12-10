@@ -42,9 +42,9 @@ vLLM must be running. Run these commands yourself, because they launch `claude -
 ```bash
 bash metaharness/plumbing_test.sh            # stub proposer, 2 tasks x 1: checks the loop (~15 min)
 bash metaharness/run.sh                      # run r1: base + 20 proposals, 30 tasks x 2 (~1 h per candidate)
-bash metaharness/run.sh --iterations 5       # resumes r1 with 5 more proposals
+bash metaharness/run.sh --iterations 5       # r1 up to iteration 5 in total (resumes if started)
 ```
-- Ctrl+C is safe. Rerunning the same command resumes, and finished rollouts are kept.
+- Ctrl+C is safe. Rerunning the same command resumes. `--iterations` is the total, not the number of new proposals.
 - **User-simulator usage limit:** if the Claude user simulator hits a limit during an evaluation, that
   candidate's rollouts are discarded and the evaluation is retried after 30 minutes.
 - **Proposer usage limit:** the proposer waits for the limit to reset.
@@ -56,3 +56,18 @@ cd archive-slm && DOMAIN=retail bash scripts/22_eval_claude_user.sh \
   "mh_r1_t900:results/tau2_retail/local-agent_default/metaharness/r1/best.py"
 ```
 For comparison, GEPA reached 84.2% on the test set and base reached 50.0%, both from the 114-task run.
+
+## Resume on another machine
+`state/r1/` is a snapshot of run r1 made with `save_state.sh`. It holds candidates, summaries, proposer logs and
+the raw traces, but not the 1.8 GB of rollout DB copies or eval.log. `evolution_summary.jsonl` inside it shows how
+far the run got.
+```bash
+bash metaharness/save_state.sh r1      # owner: after stopping the run, then commit and push metaharness/state
+```
+To continue on another machine, first set up with `archive-slm/setup.sh` (see archive-slm/README.md), log in to
+`claude`, and start vLLM. Then run:
+```bash
+bash /mnt/d/Harness/metaharness/resume_state.sh r1   # copies the snapshot into the upstream clone, fixes paths
+bash /mnt/d/Harness/metaharness/run.sh --run r1      # evaluates the pending candidate, then continues to iteration 20
+```
+Replace `/mnt/d/Harness` with your clone's path. The usage limits of the Claude account on that machine apply.

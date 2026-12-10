@@ -227,7 +227,7 @@ def vllm_up():
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--run", default="r1")
-    p.add_argument("--iterations", type=int, default=20, help="proposals in this invocation")
+    p.add_argument("--iterations", type=int, default=20, help="total proposer iterations; a resumed run continues up to this")
     p.add_argument("--tasks", type=int, default=30, help="search set = first N train tasks")
     p.add_argument("--k", type=int, default=2, help="rollouts per search task")
     p.add_argument("--batch", type=int, default=6, help="parallel rollouts")
@@ -254,7 +254,7 @@ def main():
         start += 1
     run.pending.unlink(missing_ok=True)
 
-    for it in range(start, start + a.iterations):
+    for it in range(start, a.iterations + 1):
         b = run.best()
         log(f"iteration {it}: best so far {b['name']} {b['pass']}%")
         t_prop = run.propose(it)
