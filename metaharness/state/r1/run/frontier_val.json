@@ -69,8 +69,8 @@
    "pass": 1.0
   },
   "21": {
-   "best": "stop_guard_open_conv",
-   "pass": 0.5
+   "best": "owned_item_variant_diff",
+   "pass": 1.0
   },
   "22": {
    "best": "stop_guard_open_conv",
@@ -101,8 +101,8 @@
    "pass": 1.0
   },
   "31": {
-   "best": "transfer_only_on_request",
-   "pass": 0.5
+   "best": "owned_item_variant_diff",
+   "pass": 1.0
   },
   "34": {
    "best": "base",
